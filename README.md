@@ -1,0 +1,108 @@
+# Endless Tower Defense
+
+An endless tower defense game that runs in the browser using **Vanilla JavaScript + HTML5 Canvas** — no frameworks, no build step, no external assets. Everything is drawn programmatically and audio is synthesized with WebAudio.
+
+Enemies spawn on a timer and walk one of 1–3 procedurally generated serpentine routes toward your base. Kill them to earn credits, spend credits on towers and upgrades, and survive as long as you can — difficulty scales with time alive and never caps. When the base hits 0 HP the run ends and you bank **meta-credits** that buy permanent upgrades for future runs.
+
+## Running it
+
+There is nothing to build — serve the folder with any static server and open `index.html`:
+
+```sh
+npx serve .
+# or
+python -m http.server 8765
+```
+
+(Opening `index.html` via `file://` won't work — the game uses ES modules, which need to be served over HTTP.)
+
+## Controls
+
+| Input | Action |
+|---|---|
+| `1`–`4` | Select tower type (Gun / Sniper / Splash / Slow) |
+| Click free tile | Place the selected tower (it's auto-selected for upgrade/sell) |
+| Click a tower | Select it — shows stats + range ring; second click deselects |
+| Right-click a tower | Sell it (60% refund) |
+| `Esc` | Cancel placement / selection |
+| `M` | Toggle sound (persisted) |
+| `R` | New map (asks for confirmation if a run is active) |
+
+## Towers
+
+| Tower | Cost | Damage | Fire rate | Range | Notes |
+|---|---|---|---|---|---|
+| Gun | 50 | 8 | 2/s | ~3 tiles | Fast amber tracers |
+| Sniper | 120 | 30 | 0.5/s | ~7 tiles | Long blue streak, precision shots |
+| Splash | 100 | 12 | 1/s | ~3.5 tiles | Purple orb, 50px splash radius on impact |
+| Slow | 80 | — | — | ~2.5 tiles | Slows enemies 50% in an aura (pulsing wave ring) |
+
+Towers upgrade to level 3: each level adds +25% damage, +20% fire rate and +10% range (splash radius +25%, slow aura strengthens). Bullet size grows with the firing tower's level.
+
+## Enemies
+
+| Type | HP | Speed | Unlocks at difficulty |
+|---|---|---|---|
+| Grunt | 1× | 1× | always |
+| Tank | 4× | 0.5× | 1.5 |
+| Scout | 0.5× | 2× | 2.0 |
+| Swarm | 0.25× | 1.5× | 2.5 |
+
+Difficulty = `1 + minutesAlive × 0.4`, and it scales enemy HP (`(1 + 0.25·min)^1.5`), speed, spawn rate (floor 0.5s) and type variety — forever.
+
+## Economy
+
+- **Kills** earn credits (shown as floating "+N cr" texts).
+- **Global upgrades** (per run): Income (+0.5 cr/s per level, max 5, level N costs 50×N) and Base repair (+25 HP for 30 credits).
+- **Meta-credits** are awarded at game over: `floor(kills / 10 + minutesAlive × 5)`. The shop sidebar shows a live projection of what the current run is worth so far.
+- **Meta upgrades** (permanent, cost 50×N meta-credits per level):
+
+| Upgrade | Effect per level | Max |
+|---|---|---|
+| Start credits | +100 starting credits | 5 |
+| Base HP | +25 base HP | 5 |
+| Tower damage | +5% damage (all shooters) | 8 |
+| Spawn rate | ≈ −5% spawn rate (compounding) | 5 |
+
+## Saving
+
+The whole game persists to `localStorage` under `tower-defense-save` as a versioned JSON blob (meta state + the active run: map, towers, enemies in flight, economy numbers). Auto-saves every 5 seconds and on page unload. On reload you get a "Save found" overlay offering **Continue run** or **Start new run**. Corrupt or invalid saves are cleared automatically.
+
+## Project layout
+
+```
+TowerDefense/
+  index.html
+  css/style.css
+  src/
+    main.js          # bootstrap, game loop, input, canvas HUD
+    config.js        # all tuning constants (single source of truth)
+    map.js           # procedural map generation + rendering
+    enemy.js         # enemy types, movement, rendering (frost/hit flash)
+    tower.js         # tower types, upgrades, targeting, rendering
+    projectile.js    # projectiles, splash damage, per-type bullet visuals
+    meta.js          # permanent meta state + upgrade effects
+    save.js          # versioned save/load with validation
+    ui.js            # shop sidebar (DOM)
+    audio.js         # WebAudio blips + mute (Node-safe no-op)
+    gameover.js      # game-over overlay + meta shop
+    resume.js        # continue / new-run overlay
+  tools/
+    balance-sim.mjs  # headless balance simulation
+  docs/
+    tower-defense-spec.md   # full game specification
+```
+
+All game modules are DOM-free and importable in Node, which is what makes the headless tooling possible.
+
+## Tools
+
+```sh
+node tools/balance-sim.mjs   # headless balance check (gun-spam bot median ~7 min survival)
+```
+
+Re-run the sim after any change to `src/config.js` — all difficulty and economy numbers in it are sim-verified.
+
+## Docs
+
+The full design (map generation guarantees, difficulty formulas, save format, milestones) lives in [`docs/tower-defense-spec.md`](docs/tower-defense-spec.md).
