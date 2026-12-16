@@ -5,8 +5,17 @@
  * projectile fizzles.
  *
  * Plain objects (created in tower.js); this module holds the movement +
- * impact logic.
+ * impact logic. Impacts also flag a short white "hit flash" on the damaged
+ * enemies (decayed in enemy.js), spawn an expanding splash ring (M7 visual
+ * polish), and play a throttled hit blip.
  */
+import { play } from './audio.js';
+
+// Transient visual effects (splash rings), module-scoped so they don't need
+// to be saved with the game. DECAY is in ticks (1 tick = 1/60 s).
+const effects = [];
+const RING_TICKS = 21; // ring lives ~0.35s
+
 export function updateProjectiles(projectiles, enemies) {
   const hits = []; // enemies damaged this tick
   const splashHits = []; // {point, radius} area impacts
@@ -36,14 +45,30 @@ export function updateProjectiles(projectiles, enemies) {
     remaining.push(p);
   }
 
-  // Apply damage
-  for (const h of hits) h.enemy.hp -= h.damage;
+  // Apply damage (and flag hit flashes for the render pass)
+  let impacted = 0;
+  for (const h of hits) {
+    h.enemy.hp -= h.damage;
+    h.enemy.flash = 1;
+    impacted++;
+  }
   for (const s of splashHits) {
+    // Expanding splash ring for the visual pass
+    effects.push({ x: s.x, y: s.y, radius: s.radius, age: 0 });
     for (const enemy of enemies) {
       if (Math.hypot(enemy.x - s.x, enemy.y - s.y) <= s.radius) {
         enemy.hp -= s.damage;
+        enemy.flash = 1;
+        impacted++;
       }
     }
+  }
+  if (impacted > 0) play('hit'); // throttled inside audio.js
+
+  // Age splash rings; drop finished ones
+  for (const e of effects) e.age++;
+  for (let i = effects.length - 1; i >= 0; i--) {
+    if (effects[i].age >= RING_TICKS) effects.splice(i, 1);
   }
 
   return remaining;
@@ -55,5 +80,16 @@ export function drawProjectiles(ctx, projectiles) {
     ctx.beginPath();
     ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  // Splash rings: expand outward while fading
+  for (const e of effects) {
+    const t = e.age / RING_TICKS;
+    const r = e.radius * (0.35 + 0.65 * t);
+    ctx.strokeStyle = `rgba(140, 200, 255, ${0.7 * (1 - t)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, r, 0, Math.PI * 2);
+    ctx.stroke();
   }
 }

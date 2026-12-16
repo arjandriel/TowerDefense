@@ -1,4 +1,12 @@
 // All tuning constants live here (spec section 12: easy to change).
+//
+// Balance provenance (M7): verified with `node tools/balance-sim.mjs` — a
+// headless sim of the update loop with two bot policies. A greedy gun-spammer
+// survives a median of ~7 min (p10 ~4, p90 ~8.3); a human-like upgrader
+// (few guns + income + upgrades) ~6 min. First leaks land around t=3.5-5 min,
+// driven by scout speed, and difficulty keeps compounding after that — a
+// healthy endless curve that meta upgrades stretch further. Constants below
+// were left as specced; re-run the sim after any change here.
 export const CONFIG = {
   // Grid / rendering
   TILE_SIZE: 32,

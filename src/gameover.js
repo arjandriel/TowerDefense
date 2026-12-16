@@ -1,5 +1,6 @@
 import { CONFIG } from './config.js';
 import { meta, metaCost, buyMeta } from './meta.js';
+import { play } from './audio.js';
 
 /**
  * Game-over overlay (spec sections 5 & 10): shows run stats, the meta-credit
@@ -37,7 +38,12 @@ export function initGameOver(root, actions) {
     const btn = el('button');
     btn.addEventListener('click', () => {
       const bought = buyMeta(key);
-      if (bought && actions.onMetaBuy) actions.onMetaBuy(); // persist immediately
+      if (bought) {
+        play('metaBuy');
+        if (actions.onMetaBuy) actions.onMetaBuy(); // persist immediately
+      } else {
+        play('error');
+      }
       refresh();
     });
     panel.appendChild(btn);
@@ -90,7 +96,8 @@ export function initGameOver(root, actions) {
     const ss = Math.floor(runStats.time % 60);
     stats.textContent =
       `Survived: ${mm}m ${ss.toString().padStart(2, '0')}s\n` +
-      `Enemies killed: ${runStats.killed}`;
+      `Enemies killed: ${runStats.killed}` +
+      (runStats.leaked != null ? `   leaked: ${runStats.leaked}` : '');
     award.textContent = `+${runStats.earned} meta-credits earned`;
     refresh();
     root.hidden = false;

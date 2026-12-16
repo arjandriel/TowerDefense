@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { play } from './audio.js';
 
 /**
  * Tower types (spec section 6). Ranges are in pixels; 1 tile = 32px.
@@ -109,6 +110,7 @@ export class Tower {
       splashRadius: stats.splashRadius,
       speed: 250, // px/sec
     });
+    play('shoot'); // throttled inside audio.js
     this.cooldown = 1000 / stats.fireRate;
   }
 

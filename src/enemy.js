@@ -40,6 +40,8 @@ export class Enemy {
     this.hp = this.maxHp;
     this.reachedBase = false;
     this.slowMul = 1; // reset to 1 each tick; field towers lower it
+    this.flash = 0;   // 1 right after taking damage, decays to 0 (hit flash)
+    this.age = 0;     // ms alive; drives the spawn pop-in animation
   }
 
   /**
@@ -47,6 +49,8 @@ export class Enemy {
    * the base (caller should apply damage and remove it).
    */
   update(dtMs, difficulty) {
+    this.age += dtMs;
+    this.flash = Math.max(0, this.flash - dtMs / 120); // flash fades over ~120ms
     if (this.pathIndex >= this.path.length) {
       this.reachedBase = true;
       return true;
@@ -85,16 +89,25 @@ export class Enemy {
     return false;
   }
 
-  /** Draw the enemy: colored dot + HP bar. */
+  /** Draw the enemy: colored dot + HP bar, pop-in on spawn, white hit flash. */
   draw(ctx) {
     const { COLORS: C } = CONFIG;
     const color = C.enemy[this.typeName] || '#cccccc';
 
-    // Body
+    // Body — pops in over the first 150ms after spawning
+    const pop = Math.min(1, this.age / 150);
     ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.arc(this.x, this.y, 10, 0, Math.PI * 2);
+    ctx.arc(this.x, this.y, 3 + 7 * pop, 0, Math.PI * 2);
     ctx.fill();
+
+    // Hit flash: brief white overlay right after taking damage
+    if (this.flash > 0) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.55 * this.flash})`;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, 3 + 7 * pop, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // HP bar above the enemy
     const barW = 20;

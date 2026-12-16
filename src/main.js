@@ -8,6 +8,7 @@ import { initGameOver } from './gameover.js';
 import { initResume } from './resume.js';
 import { saveGame, saveMetaOnly, loadSave, clearSave, applyMeta, restoreRun, SAVE_INTERVAL_MS } from './save.js';
 import { meta, metaAward, runStartCredits, runBaseHp, damageMul, spawnMul, hpScale } from './meta.js';
+import { play, toggleMute } from './audio.js';
 
 // --- Canvas setup -----------------------------------------------------------
 
@@ -32,11 +33,13 @@ const state = {
   maxBaseHp: 0,
   enemiesSpawned: 0,
   enemiesKilled: 0,
+  enemiesLeaked: 0,  // enemies that reached the base (HUD stat)
   spawnTimer: 0, // ms until the next spawn
   time: 0,       // seconds alive
   selectedType: null,   // tower type chosen for placement
   selectedTower: null,  // placed tower selected (upgrade/sell/range)
   gameOver: false,      // run ended: updates stop, overlay shows
+  floaters: [],    // floating "+N cr" texts on kills (visual polish, M7)
 };
 
 function difficulty() {
@@ -86,7 +89,8 @@ function endRun() {
   const earned = metaAward(state.enemiesKilled, state.time);
   meta.credits += earned;
   saveMetaOnly(); // bank the award immediately; drop the dead run from the save
-  gameover.show({ time: state.time, killed: state.enemiesKilled, earned });
+  play('gameover');
+  gameover.show({ time: state.time, killed: state.enemiesKilled, leaked: state.enemiesLeaked, earned });
 }
 
 // --- Shop actions -----------------------------------------------------------
@@ -100,9 +104,10 @@ const actions = {
     const tw = state.selectedTower;
     if (!tw) return;
     const cost = tw.upgradeCost();
-    if (cost === null || state.credits < cost) return;
+    if (cost === null || state.credits < cost) { play('error'); return; }
     state.credits -= cost;
     tw.upgrade();
+    play('upgrade');
   },
   sellSelected() {
     const tw = state.selectedTower;
@@ -112,15 +117,20 @@ const actions = {
   buyIncome() {
     if (state.incomeLevel >= CONFIG.INCOME_MAX_LEVEL) return;
     const cost = CONFIG.INCOME_COST_BASE * (state.incomeLevel + 1);
-    if (state.credits < cost) return;
+    if (state.credits < cost) { play('error'); return; }
     state.credits -= cost;
     state.incomeLevel++;
+    play('upgrade');
   },
   repairBase() {
     if (state.baseHp >= state.maxBaseHp) return;
-    if (state.credits < CONFIG.REPAIR_COST) return;
+    if (state.credits < CONFIG.REPAIR_COST) { play('error'); return; }
     state.credits -= CONFIG.REPAIR_COST;
     state.baseHp = Math.min(state.maxBaseHp, state.baseHp + CONFIG.REPAIR_AMOUNT);
+    play('repair');
+  },
+  toggleSound() {
+    return toggleMute();
   },
   newMap() {
     // Spec section 10: confirm if a run is already active
@@ -141,6 +151,8 @@ function restartRun() {
   state.maxBaseHp = state.baseHp;
   state.enemiesSpawned = 0;
   state.enemiesKilled = 0;
+  state.enemiesLeaked = 0;
+  state.floaters = [];
   state.spawnTimer = 0;
   state.time = 0;
   state.selectedType = null;
@@ -158,6 +170,7 @@ function sellTower(tw) {
   state.credits += refund;
   state.towers = state.towers.filter((t) => t !== tw);
   if (state.selectedTower === tw) state.selectedTower = null;
+  play('sell');
 }
 
 // --- Canvas input -----------------------------------------------------------
@@ -177,12 +190,15 @@ canvas.addEventListener('click', (e) => {
   }
 
   // Empty tile: place the selected tower type if buildable & affordable
-  if (state.selectedType && state.map.canBuildAt(tileX, tileY)) {
+  if (state.selectedType) {
     const cost = TOWER_TYPES[state.selectedType].cost;
-    if (state.credits >= cost) {
+    if (state.map.canBuildAt(tileX, tileY) && state.credits >= cost) {
       state.credits -= cost;
       state.towers.push(new Tower(state.selectedType, tileX, tileY));
       state.selectedTower = null;
+      play('place');
+    } else {
+      play('error'); // not buildable or not affordable
     }
   }
 });
@@ -208,6 +224,10 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     state.selectedType = null;
     state.selectedTower = null;
+    return;
+  }
+  if (e.key.toLowerCase() === 'm') {
+    toggleMute();
     return;
   }
   if (e.key.toLowerCase() === 'r') {
@@ -276,11 +296,17 @@ window.addEventListener('beforeunload', () => {
   if (!state.gameOver && !resumePending) saveGame(state);
 });
 
+const FLOATER_LIFE_S = 0.9; // seconds a "+N cr" text lives (M7 polish)
+
 function update(dtMs) {
   state.time += dtMs / 1000;
 
   // Income global upgrade accrues credits over time (spec section 7)
   state.credits += incomeRate() * (dtMs / 1000);
+
+  // Floating credit texts drift up and fade out
+  for (const f of state.floaters) f.age += dtMs / 1000;
+  state.floaters = state.floaters.filter((f) => f.age < FLOATER_LIFE_S);
 
   // Enemy spawning: interval shrinks with difficulty, types unlock with
   // difficulty, swarms arrive in bursts (spec sections 4 & 8).
@@ -310,12 +336,17 @@ function update(dtMs) {
   // Resolve enemy fates: killed => credits; reached base => base damage
   state.enemies = state.enemies.filter((enemy) => {
     if (enemy.hp <= 0) {
-      state.credits += Math.ceil(enemy.maxHp / CONFIG.CREDIT_PER_KILL_DIV);
+      const reward = Math.ceil(enemy.maxHp / CONFIG.CREDIT_PER_KILL_DIV);
+      state.credits += reward;
       state.enemiesKilled++;
+      state.floaters.push({ x: enemy.x, y: enemy.y, text: `+${reward}`, age: 0 });
+      play('kill');
       return false;
     }
     if (enemy.update(dtMs, difficulty())) {
       state.baseHp = Math.max(0, state.baseHp - enemy.type.damage);
+      state.enemiesLeaked++;
+      play('leak');
       return false;
     }
     return true;
@@ -336,11 +367,28 @@ function render() {
   for (const enemy of state.enemies) enemy.draw(ctx);
   drawProjectiles(ctx, state.projectiles);
 
-  // Canvas HUD (time + difficulty; credits/shop live in the sidebar)
+  // Floating "+N cr" kill texts (drift up, fade out)
+  ctx.font = 'bold 12px monospace';
+  for (const f of state.floaters) {
+    const t = f.age / FLOATER_LIFE_S;
+    ctx.fillStyle = `rgba(232, 201, 106, ${1 - t})`;
+    ctx.fillText(f.text, f.x - 8, f.y - 14 - 16 * t);
+  }
+
+  // Canvas HUD strip (top): run stats at a glance; shop lives in the sidebar
+  const mm = Math.floor(state.time / 60);
+  const ss = Math.floor(state.time % 60);
+  ctx.fillStyle = 'rgba(13, 20, 32, 0.82)';
+  ctx.fillRect(0, 0, canvas.width, 24);
   ctx.fillStyle = CONFIG.COLORS.hudText;
-  ctx.font = '13px monospace';
-  ctx.fillText(`Time: ${state.time.toFixed(1)}s   Difficulty: ${difficulty().toFixed(2)}x`, 8, 16);
-  ctx.fillText(`Killed: ${state.enemiesKilled}   Alive: ${state.enemies.length}`, 8, 32);
+  ctx.font = '12px monospace';
+  ctx.fillText(
+    `${mm}:${ss.toString().padStart(2, '0')}  ` +
+    `diff x${difficulty().toFixed(2)}  ` +
+    `kills ${state.enemiesKilled}  leaks ${state.enemiesLeaked}  ` +
+    `alive ${state.enemies.length}  income +${incomeRate().toFixed(1)}/s`,
+    8, 16
+  );
 
   // Base HP bar (bottom-left of canvas)
   const barW = 120, barH = 10, bx = 8, by = canvas.height - 22;

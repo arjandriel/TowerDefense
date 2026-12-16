@@ -1,6 +1,7 @@
 import { CONFIG } from './config.js';
 import { TOWER_TYPES, MAX_LEVEL } from './tower.js';
 import { meta } from './meta.js';
+import { isMuted } from './audio.js';
 
 // Tower buttons in this order; number keys 1-4 map onto them.
 const SHOP_TOWERS = ['gun', 'sniper', 'splash', 'field'];
@@ -78,6 +79,9 @@ export function initShop(root, state, actions) {
   newMapBtn.textContent = 'New map (R)';
   newMapBtn.addEventListener('click', () => actions.newMap());
   runSection.appendChild(newMapBtn);
+  const soundBtn = el('button');
+  soundBtn.addEventListener('click', () => actions.toggleSound());
+  runSection.appendChild(soundBtn);
   root.appendChild(runSection);
 
   const hint = el('div', 'hint', 'Click a free tile to build. Click a tower to select it. Right-click a tower to sell.');
@@ -128,6 +132,9 @@ export function initShop(root, state, actions) {
       ? 'Base at full HP'
       : `Repair +${CONFIG.REPAIR_AMOUNT} HP (${CONFIG.REPAIR_COST} cr)`;
     repairBtn.disabled = full || state.credits < CONFIG.REPAIR_COST;
+
+    // Sound toggle (M key)
+    soundBtn.textContent = isMuted() ? 'Sound: off (M)' : 'Sound: on (M)';
   }
 
   return { refresh };
