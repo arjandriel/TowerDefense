@@ -38,12 +38,13 @@ tower-defense/
 ## 3. Map & Path Generation
 
 - Map: **24×16 grid of 32px tiles** (768×512 canvas). Tiles can be: buildable, path, base, spawn.
-- 1–3 spawn points on the left edge (spawn rows kept ≥2 apart so spawns never touch), base at a random tile on the right side.
-- For each route, generate a random waypoint path from spawn to base (e.g. 3–5 waypoints with randomized horizontal/vertical jitter), then rasterize it to path tiles. Waypoints are constrained so x never decreases past the base column and vertical moves on the base column only move toward the base row — a route can never walk *through* the base and continue.
-- **Base guarantee:** the base tile is always the LAST tile of every route, appearing exactly once.
+- 1–3 spawn points on the left edge (spawn rows kept ≥2 apart so spawns never touch), base at a random tile on the right side. In practice generated maps have 2–3 routes: two compact serpentine routes almost always fit the grid.
+- For each route, generate a **serpentine** waypoint path from spawn to base, then rasterize it to path tiles: strictly alternating horizontal and vertical segments, horizontal runs 4–8 tiles long (never past the base column), vertical jumps 2–4 rows. X is monotonically increasing (columns never repeat); rows that come too close are rejected during rasterization. Every H↔V transition is a real corner, so routes average ~8 corners.
+- **Corner guarantee:** every route has **at least 4 corners** (direction changes); routes with fewer are rejected and regenerated.
+- **Base guarantee:** the base tile is always the LAST tile of every route, appearing exactly once. On the base column a route only slides toward the base row — it can never walk *through* the base and continue.
 - **Spacing guarantee:** every path tile keeps at least one free (buildable) 4-neighbor — no two path tiles may touch, so there is always room for a tower next to any path. Exception: inside a 3-tile radius of the base, routes are allowed to converge and share tiles (spec: "except near the base").
 - Paths must never overlap or self-intersect outside the convergence zone.
-- Validation: re-generate (up to N attempts) if a route is degenerate (too short), loops, or violates spacing/base guarantees; keep the best attempt (most routes), fall back to a straight middle-row path if all attempts fail.
+- Validation: re-generate (up to N attempts, base rerolled and spawn rows tried in random order each attempt) if a route is degenerate (too short), loops, violates spacing/base guarantees, or has fewer than 4 corners; keep the best attempt (most routes), fall back to a fixed serpentine (rows 1/7/13, columns 4/9/14/19/23 — 10 corners, spacing-valid by construction) if all attempts fail.
 - Every path tile is a "no-build" tile; remaining tiles are buildable.
 
 ## 4. Enemies
