@@ -93,9 +93,36 @@ function lineTiles(a, b) {
 /**
  * Generate a route from spawn to base as alternating horizontal and vertical
  * segments through jittered waypoints, then rasterize it to tiles.
- * Returns { tiles } or null if the route is degenerate.
+ *
+ * Guarantees:
+ *  - The base tile is the LAST tile of the route, exactly once (routes never
+ *    walk through the base mid-path).
+ *  - Every path tile keeps at least one free tile between it and any other
+ *    path tile (4-directional neighbors must be buildable), so there is
+ *    always room to place towers — except inside BASE_SHARE_RADIUS tiles of
+ *    the base, where routes converge (spec section 3: "except near the base").
+ *  - No self-intersection and no overlap with other routes.
+ *
+ * Returns { tiles } or null if the route is invalid/degenerate (caller retries).
  */
 export function buildRoute(spawn, base, occupied, rng) {
+  const BASE_SHARE_RADIUS = 3;
+  const nearBase = (t) =>
+    Math.abs(t.x - base.x) + Math.abs(t.y - base.y) <= BASE_SHARE_RADIUS;
+  const key = (t) => `${t.x},${t.y}`;
+  const NEIGHBORS = [
+    { dx: 1, dy: 0 }, { dx: -1, dy: 0 }, { dx: 0, dy: 1 }, { dx: 0, dy: -1 },
+  ];
+
+  // The spawn tile must not touch any already-occupied tile (another route
+  // or its spawn), so every spawn keeps a buildable neighbor too.
+  if (occupied.has(key(spawn))) return null;
+  for (const { dx, dy } of NEIGHBORS) {
+    const n = { x: spawn.x + dx, y: spawn.y + dy };
+    if (n.x < 0 || n.y < 0 || n.x >= CONFIG.GRID_W || n.y >= CONFIG.GRID_H) continue;
+    if (occupied.has(key(n))) return null;
+  }
+
   const points = [{ ...spawn }];
   const MAX_SEGMENTS = 6;
 
@@ -104,14 +131,18 @@ export function buildRoute(spawn, base, occupied, rng) {
     if (last.x === base.x && last.y === base.y) break;
 
     if (rng() < 0.5) {
-      // Horizontal move: advance toward base.x by a random amount
-      const minX = Math.min(last.x, base.x);
-      const maxX = Math.max(last.x, base.x);
-      const targetX = maxX === minX ? base.x : randInt(rng, Math.min(maxX, last.x + 5), maxX);
+      // Horizontal move: advance toward base.x — never past it, never back.
+      // (x is monotonically non-decreasing for the whole route.)
+      const targetX = randInt(rng, Math.min(base.x, last.x + 5), base.x);
       points.push({ x: targetX, y: last.y });
     } else {
-      // Vertical move: jitter to a random row
-      const targetY = randInt(rng, 1, CONFIG.GRID_H - 2);
+      // Vertical move: jitter to a random row. When already on the base's
+      // column, only move toward the base's row — this prevents the path
+      // from walking THROUGH the base tile and coming back.
+      let targetY = randInt(rng, 1, CONFIG.GRID_H - 2);
+      if (last.x === base.x) {
+        targetY = randInt(rng, Math.min(last.y, base.y), Math.max(last.y, base.y));
+      }
       points.push({ x: last.x, y: targetY });
     }
   }
@@ -122,29 +153,44 @@ export function buildRoute(spawn, base, occupied, rng) {
   }
 
   // Rasterize: walk tile by tile between consecutive waypoints.
-  // Routes may not self-intersect (no loops) and may not overlap each other,
-  // EXCEPT within BASE_SHARE_RADIUS tiles of the base, where routes are
-  // allowed to converge (spec section 3: "except near the base").
-  const BASE_SHARE_RADIUS = 3;
-  const nearBase = (t) =>
-    Math.abs(t.x - base.x) + Math.abs(t.y - base.y) <= BASE_SHARE_RADIUS;
-
   const seen = new Set();
-  const tiles = [];
+  const tiles = [{ ...spawn }]; // enemies visibly start ON the spawn tile
+  seen.add(key(spawn));
   for (let i = 0; i < points.length - 1; i++) {
     const seg = lineTiles(points[i], points[i + 1]);
-    if (seg.length === 0 && i !== 0) continue; // skip zero-length segments
     for (const t of seg) {
       if (nearBase(t)) {
-        tiles.push(t); // shared zone: always allowed
+        tiles.push(t); // shared convergence zone: always allowed
         continue;
       }
-      const key = `${t.x},${t.y}`;
-      if (seen.has(key) || occupied.has(key)) return null; // loop or collision
-      seen.add(key);
+      const k = key(t);
+      if (seen.has(k) || occupied.has(k)) return null; // loop or collision
+
+      // Spacing: no other path tile may touch this one 4-directionally
+      // (except the tile we just walked from), so every path tile always
+      // has a buildable neighbor somewhere.
+      const prev = tiles[tiles.length - 1];
+      for (const { dx, dy } of NEIGHBORS) {
+        const n = { x: t.x + dx, y: t.y + dy };
+        if (nearBase(n)) continue;
+        if (n.x === prev.x && n.y === prev.y) continue;
+        if (seen.has(key(n)) || occupied.has(key(n))) return null;
+      }
+
+      seen.add(k);
       tiles.push(t);
     }
   }
+
+  // Safety net: base must be the final tile, appearing exactly once.
+  const lastTile = tiles[tiles.length - 1];
+  if (lastTile.x !== base.x || lastTile.y !== base.y) return null;
+  let baseCount = 0;
+  for (const t of tiles) {
+    if (t.x === base.x && t.y === base.y) baseCount++;
+  }
+  if (baseCount !== 1) return null;
+
   if (tiles.length < 8) return null; // degenerate (too short)
   return { tiles };
 }
@@ -166,12 +212,15 @@ export function generateMap(rng = Math.random, maxAttempts = 50) {
     const paths = [];
     let ok = true;
 
-    // Distinct spawn rows on the left edge
+    // Distinct spawn rows on the left edge, kept at least 2 apart so no
+    // spawn tile touches another spawn tile.
     const rows = [];
-    while (rows.length < pathCount) {
+    let guard = 0;
+    while (rows.length < pathCount && guard++ < 100) {
       const y = randInt(rng, 1, CONFIG.GRID_H - 2);
-      if (!rows.includes(y)) rows.push(y);
+      if (!rows.some((r) => Math.abs(r - y) <= 1)) rows.push(y);
     }
+    if (rows.length < pathCount) { ok = false; continue; }
 
     for (const sy of rows) {
       const spawn = { x: 0, y: sy };
@@ -179,6 +228,7 @@ export function generateMap(rng = Math.random, maxAttempts = 50) {
       if (!route) { ok = false; break; }
       spawns.push(spawn);
       paths.push(route.tiles);
+      // Spacing: keep spawn tiles away from other routes too.
       for (const t of route.tiles) occupied.add(`${t.x},${t.y}`);
     }
 
@@ -195,7 +245,7 @@ export function generateMap(rng = Math.random, maxAttempts = 50) {
   if (!best) {
     const sy = Math.floor(CONFIG.GRID_H / 2);
     const spawn = { x: 0, y: sy };
-    const tiles = [];
+    const tiles = [{ ...spawn }];
     for (let x = 1; x < CONFIG.GRID_W; x++) tiles.push({ x, y: sy });
     best = { spawns: [spawn], paths: [tiles] };
   }
