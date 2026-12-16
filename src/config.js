@@ -37,4 +37,9 @@ export const CONFIG = {
 
   // Difficulty (M5 hook: difficulty = 1 + minutesAlive * 0.4)
   DIFFICULTY_PER_MINUTE: 0.4,
+
+  // Economy (spec sections 6-7)
+  START_CREDITS: 200,        // credits at run start (meta "+100/level" stacks on top)
+  CREDIT_PER_KILL_DIV: 10,  // credits = ceil(enemyHp / 10)
+  SELL_REFUND: 0.6,         // selling returns 60% of invested cost
 };

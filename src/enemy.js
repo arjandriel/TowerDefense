@@ -32,6 +32,7 @@ export class Enemy {
     this.maxHp = CONFIG.ENEMY_HP * this.type.hpMul;
     this.hp = this.maxHp;
     this.reachedBase = false;
+    this.slowMul = 1; // reset to 1 each tick; field towers lower it
   }
 
   /**
@@ -50,7 +51,7 @@ export class Enemy {
     const ty = target.y * T + T / 2;
 
     const dist = Math.hypot(tx - this.x, ty - this.y);
-    const step = CONFIG.ENEMY_SPEED * this.type.speedMul * difficulty * (dtMs / 1000);
+    const step = CONFIG.ENEMY_SPEED * this.type.speedMul * difficulty * this.slowMul * (dtMs / 1000);
 
     if (step >= dist) {
       // Snap to target and advance
