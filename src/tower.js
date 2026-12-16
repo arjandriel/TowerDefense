@@ -122,7 +122,9 @@ export class Tower {
     this.cooldown = 1000 / stats.fireRate;
   }
 
-  /** Draw the tower: colored square with level pips. */
+  /** Draw the tower: colored square with level pips. A slow tower also emits
+   *  a gentle expanding wave ring so its area of effect is visible even
+   *  while it isn't selected. */
   draw(ctx) {
     const T = CONFIG.TILE_SIZE;
     const inset = 5;
@@ -136,6 +138,22 @@ export class Tower {
     ctx.fillStyle = '#ffffff';
     for (let i = 0; i < this.level; i++) {
       ctx.fillRect(this.tileX * T + 8 + i * 6, this.tileY * T + T - 8, 4, 3);
+    }
+
+    // Slow tower: an icy "wave" ping that expands from the tower body to its
+    // full radius and fades, repeating — shows the area of effect at a
+    // glance. Phase is offset per tile so neighbouring slow towers don't
+    // pulse in lockstep.
+    if (this.typeName === 'slow') {
+      const radius = this.effectiveStats().radius;
+      const period = 2200; // ms per ping
+      const t = (performance.now() / period + (this.tileX + this.tileY) * 0.25) % 1;
+      const r = 12 + (radius - 12) * t;
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = `rgba(140, 200, 255, ${0.5 * (1 - t)})`;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+      ctx.stroke();
     }
   }
 
