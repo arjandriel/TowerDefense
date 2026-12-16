@@ -110,7 +110,7 @@ export class Enemy {
       ctx.beginPath();
       ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
       ctx.fill();
-      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 120); // ~2.5s period
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 400); // gentle pulse, period ≈ 2.5s (2π × 400ms)
       ctx.strokeStyle = `rgba(160, 220, 255, ${0.35 + 0.4 * pulse})`;
       ctx.lineWidth = 1.5;
       ctx.beginPath();

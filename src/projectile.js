@@ -8,6 +8,10 @@
  * impact logic. Impacts also flag a short white "hit flash" on the damaged
  * enemies (decayed in enemy.js), spawn an expanding splash ring (M7 visual
  * polish), and play a throttled hit blip.
+ *
+ * Each shooter type flies its own projectile visual (tower.js tags every
+ * projectile with `kind`): the gun fires amber tracers with a short trail,
+ * the sniper a long thin blue streak, the splash a glowing purple orb.
  */
 import { play } from './audio.js';
 
@@ -75,11 +79,59 @@ export function updateProjectiles(projectiles, enemies) {
 }
 
 export function drawProjectiles(ctx, projectiles) {
-  ctx.fillStyle = '#ffffff';
+  const now = performance.now();
   for (const p of projectiles) {
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
-    ctx.fill();
+    // Direction of travel, toward the (still-alive) target
+    const dx = p.target.x - p.x;
+    const dy = p.target.y - p.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const ux = dx / dist;
+    const uy = dy / dist;
+
+    if (p.kind === 'sniper') {
+      // Long thin streak with a bright head — reads as a precision shot
+      const len = 18;
+      const g = ctx.createLinearGradient(p.x - ux * len, p.y - uy * len, p.x, p.y);
+      g.addColorStop(0, 'rgba(74, 166, 216, 0)');
+      g.addColorStop(1, 'rgba(168, 224, 252, 0.9)');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 1; // explicit: canvas state leaks between frames
+      ctx.beginPath();
+      ctx.moveTo(p.x - ux * len, p.y - uy * len);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      ctx.fillStyle = '#eaf6fd';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.kind === 'splash') {
+      // Purple orb with a soft pulsing glow — reads as a lobbed bomb
+      const pulse = 0.7 + 0.3 * Math.sin(now / 160);
+      ctx.fillStyle = `rgba(143, 74, 158, ${0.3 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#c075d8';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Gun: fast amber tracer with a short fading trail
+      const len = 10;
+      const g = ctx.createLinearGradient(p.x - ux * len, p.y - uy * len, p.x, p.y);
+      g.addColorStop(0, 'rgba(216, 162, 74, 0)');
+      g.addColorStop(1, 'rgba(244, 213, 140, 0.9)');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(p.x - ux * len, p.y - uy * len);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      ctx.fillStyle = '#ffdf9e';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   // Splash rings: expand outward while fading

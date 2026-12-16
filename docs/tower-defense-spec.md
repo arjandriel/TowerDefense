@@ -109,7 +109,7 @@ Purchaseable tower types (drawn as distinct canvas shapes; shop order = number k
 - **Upgrade cost:** `round(cost × 0.6 × currentLevel)` (Gun: 30 cr, then 60 cr). Max level 3.
 - **Placement:** select a type (shop button or keys 1–4) → click an empty buildable tile. The placed tower is **auto-selected**, so the upgrade/sell panel and its range ring appear immediately. Towers can't sit on paths.
 - **Selling:** right-click a tower (or use the panel's Sell button) for 60% of invested cost (base cost + all upgrade costs paid so far).
-- **Targeting:** shooters pick the enemy with the highest `pathIndex` in range — i.e. the one closest to the base — and fire projectiles at 250 px/s.
+- **Targeting:** shooters pick the enemy with the highest `pathIndex` in range — i.e. the one closest to the base — and fire projectiles at 250 px/s. Each shooter's projectile is visually distinct: the gun fires amber tracers with a short fading trail, the sniper a long thin blue streak with a bright head, the splash a purple orb with a pulsing glow (the Slow tower fires nothing).
 
 ## 7. Economy & Upgrades
 
@@ -169,7 +169,7 @@ Two currencies:
 6. **M6 — Persistence:** ✅ save/load run + meta state, continue option.
 7. **M7 — Polish:** ✅ WebAudio blips + mute, HUD strip, kill floaters, hit flash, splash rings, balance sim tool.
 
-Post-M7 polish (bundled into the shipped build): Field→Slow rename with legacy-save migration, frost animation on slowed enemies, slow-tower AoE wave ping, auto-select on placement, and a canvas `lineWidth` leak fix that had been thickening grid lines, tower outlines and range circles.
+Post-M7 polish (bundled into the shipped build): Field→Slow rename with legacy-save migration, frost animation on slowed enemies, slow-tower AoE wave ping, auto-select on placement, per-type projectile visuals (gun tracer / sniper streak / splash orb), and a canvas `lineWidth` leak fix that had been thickening grid lines, tower outlines and range circles.
 
 ## 12. Notes & defaults
 
