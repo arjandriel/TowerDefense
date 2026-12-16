@@ -3,6 +3,7 @@ import { generateMap, TILE } from './map.js';
 import { Enemy } from './enemy.js';
 import { Tower, TOWER_TYPES, MAX_LEVEL } from './tower.js';
 import { updateProjectiles, drawProjectiles } from './projectile.js';
+import { initShop } from './ui.js';
 
 // --- Canvas setup -----------------------------------------------------------
 
@@ -22,13 +23,14 @@ const state = {
   towers: [],
   projectiles: [],
   credits: CONFIG.START_CREDITS,
+  incomeLevel: 0, // global upgrade: credits/sec (spec section 7)
   baseHp: CONFIG.BASE_HP,
   enemiesSpawned: 0,
   enemiesKilled: 0,
   spawnTimer: 0, // ms until the next spawn
   time: 0,       // seconds alive
-  selectedType: null,   // tower type chosen for placement (via keys 1-4)
-  selectedTower: null,  // placed tower selected to show its range
+  selectedType: null,   // tower type chosen for placement
+  selectedTower: null,  // placed tower selected (upgrade/sell/range)
   // M5 will add: enemy variety unlock, game over screen, meta shop.
 };
 
@@ -36,12 +38,80 @@ function difficulty() {
   return 1 + (state.time / 60) * CONFIG.DIFFICULTY_PER_MINUTE;
 }
 
+/** Credits per second from the income global upgrade. */
+function incomeRate() {
+  return state.incomeLevel * CONFIG.INCOME_RATE_PER_LEVEL;
+}
+
 /** Tower already occupying a tile, if any. */
 function towerAt(tileX, tileY) {
   return state.towers.find((t) => t.tileX === tileX && t.tileY === tileY) || null;
 }
 
-// --- Input handling ---------------------------------------------------------
+// --- Shop actions -----------------------------------------------------------
+
+const actions = {
+  selectType(name) {
+    state.selectedType = (state.selectedType === name) ? null : name;
+    state.selectedTower = null;
+  },
+  upgradeSelected() {
+    const tw = state.selectedTower;
+    if (!tw) return;
+    const cost = tw.upgradeCost();
+    if (cost === null || state.credits < cost) return;
+    state.credits -= cost;
+    tw.upgrade();
+  },
+  sellSelected() {
+    const tw = state.selectedTower;
+    if (!tw) return;
+    sellTower(tw);
+  },
+  buyIncome() {
+    if (state.incomeLevel >= CONFIG.INCOME_MAX_LEVEL) return;
+    const cost = CONFIG.INCOME_COST_BASE * (state.incomeLevel + 1);
+    if (state.credits < cost) return;
+    state.credits -= cost;
+    state.incomeLevel++;
+  },
+  repairBase() {
+    if (state.baseHp >= CONFIG.BASE_HP) return;
+    if (state.credits < CONFIG.REPAIR_COST) return;
+    state.credits -= CONFIG.REPAIR_COST;
+    state.baseHp = Math.min(CONFIG.BASE_HP, state.baseHp + CONFIG.REPAIR_AMOUNT);
+  },
+  newMap() {
+    restartRun();
+  },
+};
+
+/** Start a fresh run (new map, credits, enemies). M5 will hook game-over here. */
+function restartRun() {
+  state.map = generateMap();
+  state.enemies = [];
+  state.towers = [];
+  state.projectiles = [];
+  state.credits = CONFIG.START_CREDITS;
+  state.incomeLevel = 0;
+  state.baseHp = CONFIG.BASE_HP;
+  state.enemiesSpawned = 0;
+  state.enemiesKilled = 0;
+  state.spawnTimer = 0;
+  state.time = 0;
+  state.selectedType = null;
+  state.selectedTower = null;
+}
+
+/** Sell a tower for the configured refund and remove it. */
+function sellTower(tw) {
+  const refund = Math.round(tw.invested() * CONFIG.SELL_REFUND);
+  state.credits += refund;
+  state.towers = state.towers.filter((t) => t !== tw);
+  if (state.selectedTower === tw) state.selectedTower = null;
+}
+
+// --- Canvas input -----------------------------------------------------------
 
 canvas.addEventListener('click', (e) => {
   const rect = canvas.getBoundingClientRect();
@@ -52,7 +122,7 @@ canvas.addEventListener('click', (e) => {
 
   const existing = towerAt(tileX, tileY);
   if (existing) {
-    // Clicking a tower selects it (shows range); deselect on second click
+    // Clicking a tower selects it (shows range + shop panel); toggle off
     state.selectedTower = (state.selectedTower === existing) ? null : existing;
     return;
   }
@@ -68,19 +138,37 @@ canvas.addEventListener('click', (e) => {
   }
 });
 
+// Right-click a tower to sell it (spec section 6)
+canvas.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const tileX = Math.floor((e.clientX - rect.left) * scaleX / CONFIG.TILE_SIZE);
+  const tileY = Math.floor((e.clientY - rect.top) * scaleY / CONFIG.TILE_SIZE);
+  const tw = towerAt(tileX, tileY);
+  if (tw) sellTower(tw);
+});
+
 window.addEventListener('keydown', (e) => {
-  // Number keys 1-4 select a tower type to place
   const idx = parseInt(e.key, 10) - 1;
   if (idx >= 0 && idx < TYPE_KEYS.length) {
-    state.selectedType = TYPE_KEYS[idx];
-    state.selectedTower = null;
+    actions.selectType(TYPE_KEYS[idx]);
     return;
   }
   if (e.key === 'Escape') {
     state.selectedType = null;
     state.selectedTower = null;
+    return;
+  }
+  if (e.key.toLowerCase() === 'r') {
+    restartRun();
   }
 });
+
+// --- Shop sidebar -----------------------------------------------------------
+
+const shop = initShop(document.getElementById('shop'), state, actions);
 
 // --- Game loop ---------------------------------------------------------------
 // Fixed-timestep update + render each animation frame (spec section 2).
@@ -91,6 +179,9 @@ let accumulator = 0;
 
 function update(dtMs) {
   state.time += dtMs / 1000;
+
+  // Income global upgrade accrues credits over time (spec section 7)
+  state.credits += incomeRate() * (dtMs / 1000);
 
   // Enemy spawning (M2). Interval shrinking + variety arrive in M5.
   state.spawnTimer -= dtMs;
@@ -118,7 +209,6 @@ function update(dtMs) {
       return false;
     }
     if (enemy.update(dtMs, difficulty())) {
-      // reached base
       state.baseHp = Math.max(0, state.baseHp - enemy.type.damage);
       return false;
     }
@@ -137,29 +227,31 @@ function render() {
   for (const enemy of state.enemies) enemy.draw(ctx);
   drawProjectiles(ctx, state.projectiles);
 
-  // HUD (placeholder; full HUD + shop panels in M4/M7)
+  // Canvas HUD (time + difficulty; credits/shop live in the sidebar)
   ctx.fillStyle = CONFIG.COLORS.hudText;
   ctx.font = '13px monospace';
+  ctx.fillText(`Time: ${state.time.toFixed(1)}s   Difficulty: ${difficulty().toFixed(2)}x`, 8, 16);
+  ctx.fillText(`Killed: ${state.enemiesKilled}   Alive: ${state.enemies.length}`, 8, 32);
 
-  // Base HP bar (top-left)
-  const barW = 120, barH = 10, bx = 8, by = 8;
+  // Base HP bar (bottom-left of canvas)
+  const barW = 120, barH = 10, bx = 8, by = canvas.height - 22;
   const frac = state.baseHp / CONFIG.BASE_HP;
   ctx.fillStyle = '#0d1420';
   ctx.fillRect(bx, by, barW, barH);
   ctx.fillStyle = frac > 0.5 ? '#5fd068' : frac > 0.25 ? '#d8a24a' : '#d84a4a';
   ctx.fillRect(bx, by, barW * frac, barH);
-  ctx.fillText(`Base ${Math.ceil(state.baseHp)}/${CONFIG.BASE_HP}`, bx, by + barH + 12);
+  ctx.fillText(`Base ${Math.ceil(state.baseHp)}/${CONFIG.BASE_HP}`, bx + barW + 8, by + barH - 1);
 
-  ctx.fillText(`Credits: ${state.credits}   Killed: ${state.enemiesKilled}   Alive: ${state.enemies.length}`, bx, by + barH + 26);
-  ctx.fillText(`Time: ${state.time.toFixed(1)}s   Difficulty: ${difficulty().toFixed(2)}x`, bx, by + barH + 40);
-
-  // Placement hint (bottom-left)
+  // Placement hint
   ctx.fillText(
     state.selectedType
-      ? `Placing: ${TOWER_TYPES[state.selectedType].name} (${TOWER_TYPES[state.selectedType].cost}cr) — click a free tile. Esc to cancel.`
-      : 'Keys 1-4 pick a tower type, then click a free tile to build. Click a tower to see its range.',
-    8, canvas.height - 10
+      ? `Placing: ${TOWER_TYPES[state.selectedType].name} — click a free tile (Esc to cancel)`
+      : 'Select a tower (1-4 or shop), then click a free tile',
+    8, canvas.height - 34
   );
+
+  // Keep the shop sidebar in sync
+  shop.refresh();
 }
 
 function frame(now) {

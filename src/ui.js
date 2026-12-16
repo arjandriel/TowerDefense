@@ -1,0 +1,144 @@
+import { CONFIG } from './config.js';
+import { TOWER_TYPES, MAX_LEVEL } from './tower.js';
+
+// Tower buttons in this order; number keys 1-4 map onto them.
+const SHOP_TOWERS = ['gun', 'sniper', 'splash', 'field'];
+
+/**
+ * Builds and manages the shop sidebar DOM.
+ *
+ * @param {HTMLElement} root    the #shop container
+ * @param {object} state        live game state (read every refresh)
+ * @param {object} actions      callbacks: selectType, upgradeSelected,
+ *                              sellSelected, buyIncome, repairBase
+ * @returns {{ refresh: function }}  call refresh() each frame to sync labels
+ */
+export function initShop(root, state, actions) {
+  const el = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  };
+
+  // --- Header / credits -----------------------------------------------------
+  root.appendChild(el('h2', null, 'Shop'));
+  const creditsLabel = el('div', 'credits');
+  root.appendChild(creditsLabel);
+
+  // --- Tower buttons --------------------------------------------------------
+  const towerSection = el('div', 'section');
+  towerSection.appendChild(el('div', 'hint', 'Towers (keys 1-4)'));
+  const towerButtons = {};
+  for (const name of SHOP_TOWERS) {
+    const type = TOWER_TYPES[name];
+    const btn = el('button', null);
+    btn.dataset.type = name;
+    btn.appendChild(document.createTextNode(`${type.name} `));
+    const cost = el('span', 'cost', `${type.cost} cr`);
+    btn.appendChild(cost);
+    btn.addEventListener('click', () => actions.selectType(name));
+    towerSection.appendChild(btn);
+    towerButtons[name] = btn;
+  }
+  root.appendChild(towerSection);
+
+  // --- Selected tower panel (upgrade / sell) --------------------------------
+  const selSection = el('div', 'section');
+  selSection.appendChild(el('div', 'hint', 'Selected tower'));
+  const selInfo = el('div', 'sel-info');
+  selSection.appendChild(selInfo);
+  const upgradeBtn = el('button');
+  upgradeBtn.textContent = 'Upgrade';
+  upgradeBtn.addEventListener('click', () => actions.upgradeSelected());
+  selSection.appendChild(upgradeBtn);
+  const sellBtn = el('button');
+  sellBtn.textContent = 'Sell';
+  sellBtn.addEventListener('click', () => actions.sellSelected());
+  selSection.appendChild(sellBtn);
+  root.appendChild(selSection);
+
+  // --- Global upgrades ------------------------------------------------------
+  const globalSection = el('div', 'section');
+  globalSection.appendChild(el('div', 'hint', 'Global upgrades'));
+  const incomeBtn = el('button');
+  incomeBtn.addEventListener('click', () => actions.buyIncome());
+  globalSection.appendChild(incomeBtn);
+  const repairBtn = el('button');
+  repairBtn.addEventListener('click', () => actions.repairBase());
+  globalSection.appendChild(repairBtn);
+  root.appendChild(globalSection);
+
+  // --- Run controls ----------------------------------------------------------
+  const runSection = el('div', 'section');
+  const newMapBtn = el('button');
+  newMapBtn.textContent = 'New map (R)';
+  newMapBtn.addEventListener('click', () => actions.newMap());
+  runSection.appendChild(newMapBtn);
+  root.appendChild(runSection);
+
+  const hint = el('div', 'hint', 'Click a free tile to build. Click a tower to select it. Right-click a tower to sell.');
+  root.appendChild(hint);
+
+  // --- Refresh: sync all labels/disabled states from live state -------------
+  function refresh() {
+    creditsLabel.textContent = `Credits: ${Math.floor(state.credits)}`;
+
+    // Tower buttons: highlight selected, dim unaffordable
+    for (const name of SHOP_TOWERS) {
+      const btn = towerButtons[name];
+      const type = TOWER_TYPES[name];
+      btn.classList.toggle('selected', state.selectedType === name);
+      btn.disabled = state.credits < type.cost;
+    }
+
+    // Selected tower panel
+    const tw = state.selectedTower;
+    selInfo.textContent = tw
+      ? describeTower(tw)
+      : '(click a tower on the map)';
+    upgradeBtn.style.display = tw ? '' : 'none';
+    sellBtn.style.display = tw ? '' : 'none';
+    if (tw) {
+      const upCost = tw.upgradeCost();
+      upgradeBtn.textContent = upCost === null
+        ? 'Max level'
+        : `Upgrade (${upCost} cr)`;
+      upgradeBtn.disabled = upCost === null || state.credits < upCost;
+      const refund = Math.round(tw.invested() * CONFIG.SELL_REFUND);
+      sellBtn.textContent = `Sell (+${refund} cr)`;
+    }
+
+    // Income upgrade
+    const lvl = state.incomeLevel;
+    const incomeMaxed = lvl >= CONFIG.INCOME_MAX_LEVEL;
+    const incomeCost = CONFIG.INCOME_COST_BASE * (lvl + 1);
+    incomeBtn.textContent = incomeMaxed
+      ? `Income Lv ${lvl}/${CONFIG.INCOME_MAX_LEVEL} (max)`
+      : `Income +${CONFIG.INCOME_RATE_PER_LEVEL}/s — Lv ${lvl + 1} (${incomeCost} cr)`;
+    incomeBtn.disabled = incomeMaxed || state.credits < incomeCost;
+
+    // Base repair
+    const full = state.baseHp >= CONFIG.BASE_HP;
+    repairBtn.textContent = full
+      ? 'Base at full HP'
+      : `Repair +${CONFIG.REPAIR_AMOUNT} HP (${CONFIG.REPAIR_COST} cr)`;
+    repairBtn.disabled = full || state.credits < CONFIG.REPAIR_COST;
+  }
+
+  return { refresh };
+}
+
+/** One-line stat summary for a tower at its current level. */
+function describeTower(tw) {
+  const s = tw.effectiveStats();
+  const lines = [`${tw.type.name} — Lv ${tw.level}`];
+  if (tw.typeName === 'field') {
+    lines.push(`Slow: ${Math.round((1 - s.slow) * 100)}%  Radius: ${Math.round(s.radius / CONFIG.TILE_SIZE)} tiles`);
+  } else {
+    lines.push(`Damage: ${s.damage}  Range: ${Math.round(s.range / CONFIG.TILE_SIZE)} tiles`);
+    lines.push(`Fire rate: ${s.fireRate.toFixed(1)}/s`);
+    if (s.splashRadius) lines.push(`Splash: ${Math.round(s.splashRadius / CONFIG.TILE_SIZE)} tiles`);
+  }
+  return lines.join('\n');
+}

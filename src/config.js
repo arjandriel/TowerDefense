@@ -42,4 +42,11 @@ export const CONFIG = {
   START_CREDITS: 200,        // credits at run start (meta "+100/level" stacks on top)
   CREDIT_PER_KILL_DIV: 10,  // credits = ceil(enemyHp / 10)
   SELL_REFUND: 0.6,         // selling returns 60% of invested cost
+
+  // Global upgrades (run-scoped, spec section 7)
+  INCOME_MAX_LEVEL: 5,      // income upgrade cap
+  INCOME_COST_BASE: 50,     // level N costs INCOME_COST_BASE * N
+  INCOME_RATE_PER_LEVEL: 0.5, // credits/sec gained per income level
+  REPAIR_COST: 30,          // base repair purchase cost (repeatable)
+  REPAIR_AMOUNT: 25,        // HP healed per repair
 };

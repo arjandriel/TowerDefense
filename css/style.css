@@ -13,8 +13,87 @@ body {
   padding: 24px;
 }
 
+#app {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
 canvas#game {
   border: 2px solid #2e3d4f;
   border-radius: 4px;
   image-rendering: pixelated;
+}
+
+/* --- Shop sidebar ---------------------------------------------------------- */
+
+#shop {
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 2px solid #2e3d4f;
+  border-radius: 4px;
+  padding: 12px;
+  background: #1b2330;
+}
+
+#shop h2 {
+  font-size: 15px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #9fb3c8;
+}
+
+#shop .credits {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+#shop button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid #2e3d4f;
+  border-radius: 4px;
+  background: #232d3b;
+  color: #e8eef5;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#shop button:hover {
+  background: #2e3d4f;
+}
+
+#shop button.selected {
+  outline: 2px solid #5fd068;
+}
+
+#shop button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#shop .cost {
+  float: right;
+  color: #d8a24a;
+}
+
+#shop .section {
+  border-top: 1px solid #2e3d4f;
+  padding-top: 8px;
+}
+
+#shop .hint {
+  font-size: 11px;
+  color: #9fb3c8;
+}
+
+#shop .sel-info {
+  font-size: 12px;
+  color: #9fb3c8;
+  white-space: pre-line;
 }
