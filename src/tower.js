@@ -128,6 +128,7 @@ export class Tower {
     const inset = 5;
     ctx.fillStyle = this.type.color;
     ctx.fillRect(this.tileX * T + inset, this.tileY * T + inset, T - inset * 2, T - inset * 2);
+    ctx.lineWidth = 1; // don't inherit a leaked width from splash/frost rings
     ctx.strokeStyle = '#0d1420';
     ctx.strokeRect(this.tileX * T + inset, this.tileY * T + inset, T - inset * 2, T - inset * 2);
 
@@ -142,6 +143,7 @@ export class Tower {
   drawRange(ctx) {
     const stats = this.effectiveStats();
     const r = this.typeName === 'slow' ? stats.radius : stats.range;
+    ctx.lineWidth = 1; // don't inherit a leaked width from splash/frost rings
     ctx.strokeStyle = 'rgba(232, 238, 245, 0.35)';
     ctx.beginPath();
     ctx.arc(this.x, this.y, r, 0, Math.PI * 2);

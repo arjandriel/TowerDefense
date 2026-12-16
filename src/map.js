@@ -62,7 +62,9 @@ export class GameMap {
           ctx.fillStyle = C.base;
           ctx.fillRect(x * T, y * T, T, T);
         }
-        // Faint grid lines
+        // Faint grid lines. Explicit 1px: the canvas context keeps lineWidth
+        // between frames, so splash/frost rings would otherwise thicken these.
+        ctx.lineWidth = 1;
         ctx.strokeStyle = C.gridLine;
         ctx.strokeRect(x * T + 0.5, y * T + 0.5, T, T);
       }
