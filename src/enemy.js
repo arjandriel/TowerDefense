@@ -1,0 +1,100 @@
+import { CONFIG } from './config.js';
+
+/**
+ * Enemy types (spec section 4). M2 spawns only Grunts; Tank/Scout/Swarm
+ * unlock as difficulty rises in M5. Stats are per-type multipliers of the
+ * baseline HP/speed so scaling stays centralized.
+ */
+export const ENEMY_TYPES = {
+  grunt: { hpMul: 1.0, speedMul: 1.0, damage: CONFIG.ENEMY_BASE_DAMAGE },
+  tank:  { hpMul: 4.0, speedMul: 0.5, damage: CONFIG.ENEMY_BASE_DAMAGE * 2 },
+  scout: { hpMul: 0.5, speedMul: 2.0, damage: Math.ceil(CONFIG.ENEMY_BASE_DAMAGE / 2) },
+  swarm: { hpMul: 0.25, speedMul: 1.5, damage: Math.ceil(CONFIG.ENEMY_BASE_DAMAGE / 4) },
+};
+
+/**
+ * An enemy walking a path toward the base.
+ * Positions are pixel coordinates; enemies move toward each path tile's
+ * center at ENEMY_SPEED * type.speedMul * difficulty px/sec.
+ */
+export class Enemy {
+  constructor(typeName, pathTiles) {
+    this.typeName = typeName;
+    this.type = ENEMY_TYPES[typeName];
+    this.path = pathTiles; // [{x, y}, ...] — ordered tiles, last one is the base
+
+    const T = CONFIG.TILE_SIZE;
+    // Start at the center of the first (spawn) tile
+    this.x = this.path[0].x * T + T / 2;
+    this.y = this.path[0].y * T + T / 2;
+    this.pathIndex = 1; // next tile to walk toward
+
+    this.maxHp = CONFIG.ENEMY_HP * this.type.hpMul;
+    this.hp = this.maxHp;
+    this.reachedBase = false;
+  }
+
+  /**
+   * Move toward the next tile. Returns true when the enemy just reached
+   * the base (caller should apply damage and remove it).
+   */
+  update(dtMs, difficulty) {
+    if (this.pathIndex >= this.path.length) {
+      this.reachedBase = true;
+      return true;
+    }
+
+    const T = CONFIG.TILE_SIZE;
+    const target = this.path[this.pathIndex];
+    const tx = target.x * T + T / 2;
+    const ty = target.y * T + T / 2;
+
+    const dist = Math.hypot(tx - this.x, ty - this.y);
+    const step = CONFIG.ENEMY_SPEED * this.type.speedMul * difficulty * (dtMs / 1000);
+
+    if (step >= dist) {
+      // Snap to target and advance
+      this.x = tx;
+      this.y = ty;
+      this.pathIndex++;
+      if (this.pathIndex >= this.path.length) {
+        this.reachedBase = true;
+        return true;
+      }
+      // Carry leftover movement into the next segment
+      const remaining = step - dist;
+      const next = this.path[this.pathIndex];
+      const nx = next.x * T + T / 2;
+      const ny = next.y * T + T / 2;
+      const nd = Math.hypot(nx - this.x, ny - this.y) || 1;
+      const move = Math.min(remaining, nd);
+      this.x += ((nx - this.x) / nd) * move;
+      this.y += ((ny - this.y) / nd) * move;
+    } else {
+      this.x += ((tx - this.x) / dist) * step;
+      this.y += ((ty - this.y) / dist) * step;
+    }
+    return false;
+  }
+
+  /** Draw the enemy: colored dot + HP bar. */
+  draw(ctx) {
+    const { COLORS: C } = CONFIG;
+    const color = C.enemy[this.typeName] || '#cccccc';
+
+    // Body
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // HP bar above the enemy
+    const barW = 20;
+    const barH = 3;
+    const frac = Math.max(0, this.hp / this.maxHp);
+    ctx.fillStyle = '#0d1420';
+    ctx.fillRect(this.x - barW / 2, this.y - 16, barW, barH);
+    ctx.fillStyle = frac > 0.5 ? '#5fd068' : frac > 0.25 ? '#d8a24a' : '#d84a4a';
+    ctx.fillRect(this.x - barW / 2, this.y - 16, barW * frac, barH);
+  }
+}

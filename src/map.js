@@ -10,14 +10,15 @@ export const TILE = {
 
 /**
  * The map: a GRID_W x GRID_H grid of tiles.
- * M1 holds a hand-authored layout; procedural generation lands in M2
- * behind the same interface (createMap()).
+ * Holds spawns (1-3), the base tile, and each path as an ordered list of
+ * tile coordinates enemies walk along.
  */
 export class GameMap {
-  constructor(grid, spawns, base) {
-    this.grid = grid;            // 2D array [y][x] of TILE values
-    this.spawns = spawns;        // [{x, y}, ...] — 1 to 3 spawn tiles
-    this.base = base;            // {x, y} — base tile
+  constructor(grid, spawns, base, paths) {
+    this.grid = grid;      // 2D array [y][x] of TILE values
+    this.spawns = spawns;  // [{x, y}, ...] — 1 to 3 spawn tiles
+    this.base = base;      // {x, y} — base tile
+    this.paths = paths;    // [[{x, y}, ...], ...] — ordered walk per route
   }
 
   tileAt(x, y) {
@@ -69,52 +70,176 @@ export class GameMap {
   }
 }
 
+// --- Procedural generation (spec section 3) ----------------------------------
+
+const randInt = (rng, min, max) => Math.floor(rng() * (max - min + 1)) + min;
+
 /**
- * Hand-authored layout for M1: two winding paths from the left edge
- * to the base on the right side. Replaced by procedural generation in M2.
+ * Straight horizontal/vertical walk between two tile points, inclusive.
+ */
+function lineTiles(a, b) {
+  const tiles = [];
+  const dx = Math.sign(b.x - a.x);
+  const dy = Math.sign(b.y - a.y);
+  let x = a.x, y = a.y;
+  while (x !== b.x || y !== b.y) {
+    if (x !== b.x) x += dx;
+    else y += dy;
+    tiles.push({ x, y });
+  }
+  return tiles;
+}
+
+/**
+ * Generate a route from spawn to base as alternating horizontal and vertical
+ * segments through jittered waypoints, then rasterize it to tiles.
+ * Returns { tiles } or null if the route is degenerate.
+ */
+export function buildRoute(spawn, base, occupied, rng) {
+  const points = [{ ...spawn }];
+  const MAX_SEGMENTS = 6;
+
+  while (points.length <= MAX_SEGMENTS) {
+    const last = points[points.length - 1];
+    if (last.x === base.x && last.y === base.y) break;
+
+    if (rng() < 0.5) {
+      // Horizontal move: advance toward base.x by a random amount
+      const minX = Math.min(last.x, base.x);
+      const maxX = Math.max(last.x, base.x);
+      const targetX = maxX === minX ? base.x : randInt(rng, Math.min(maxX, last.x + 5), maxX);
+      points.push({ x: targetX, y: last.y });
+    } else {
+      // Vertical move: jitter to a random row
+      const targetY = randInt(rng, 1, CONFIG.GRID_H - 2);
+      points.push({ x: last.x, y: targetY });
+    }
+  }
+  // Make sure we finish at the base
+  const lastPoint = points[points.length - 1];
+  if (lastPoint.x !== base.x || lastPoint.y !== base.y) {
+    points.push({ ...base });
+  }
+
+  // Rasterize: walk tile by tile between consecutive waypoints.
+  // Routes may not self-intersect (no loops) and may not overlap each other,
+  // EXCEPT within BASE_SHARE_RADIUS tiles of the base, where routes are
+  // allowed to converge (spec section 3: "except near the base").
+  const BASE_SHARE_RADIUS = 3;
+  const nearBase = (t) =>
+    Math.abs(t.x - base.x) + Math.abs(t.y - base.y) <= BASE_SHARE_RADIUS;
+
+  const seen = new Set();
+  const tiles = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const seg = lineTiles(points[i], points[i + 1]);
+    if (seg.length === 0 && i !== 0) continue; // skip zero-length segments
+    for (const t of seg) {
+      if (nearBase(t)) {
+        tiles.push(t); // shared zone: always allowed
+        continue;
+      }
+      const key = `${t.x},${t.y}`;
+      if (seen.has(key) || occupied.has(key)) return null; // loop or collision
+      seen.add(key);
+      tiles.push(t);
+    }
+  }
+  if (tiles.length < 8) return null; // degenerate (too short)
+  return { tiles };
+}
+
+/**
+ * Generate a random map: 1-3 routes from left-edge spawns to a base on the
+ * right side. Retries up to maxAttempts, then falls back to a straight path.
+ */
+export function generateMap(rng = Math.random, maxAttempts = 50) {
+  const base = { x: CONFIG.GRID_W - 1, y: randInt(rng, 2, CONFIG.GRID_H - 3) };
+
+  let best = null;
+  let bestCount = 0;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const pathCount = randInt(rng, 1, 3); // spec: 1 to 3 routes
+    const occupied = new Set();
+    const spawns = [];
+    const paths = [];
+    let ok = true;
+
+    // Distinct spawn rows on the left edge
+    const rows = [];
+    while (rows.length < pathCount) {
+      const y = randInt(rng, 1, CONFIG.GRID_H - 2);
+      if (!rows.includes(y)) rows.push(y);
+    }
+
+    for (const sy of rows) {
+      const spawn = { x: 0, y: sy };
+      const route = buildRoute(spawn, base, occupied, rng);
+      if (!route) { ok = false; break; }
+      spawns.push(spawn);
+      paths.push(route.tiles);
+      for (const t of route.tiles) occupied.add(`${t.x},${t.y}`);
+    }
+
+    if (ok) {
+      if (paths.length > bestCount) {
+        best = { spawns, paths };
+        bestCount = paths.length;
+        if (paths.length === 3) break; // best possible
+      }
+    }
+  }
+
+  // Fallback: one straight horizontal path (never fails)
+  if (!best) {
+    const sy = Math.floor(CONFIG.GRID_H / 2);
+    const spawn = { x: 0, y: sy };
+    const tiles = [];
+    for (let x = 1; x < CONFIG.GRID_W; x++) tiles.push({ x, y: sy });
+    best = { spawns: [spawn], paths: [tiles] };
+  }
+
+  // Build the tile grid from the chosen paths
+  const grid = Array.from({ length: CONFIG.GRID_H }, () =>
+    Array.from({ length: CONFIG.GRID_W }, () => TILE.BUILDABLE)
+  );
+  const occupiedKeys = new Set();
+  for (const tiles of best.paths) {
+    for (const t of tiles) grid[t.y][t.x] = TILE.PATH;
+  }
+  for (const s of best.spawns) grid[s.y][s.x] = TILE.SPAWN;
+  grid[base.y][base.x] = TILE.BASE;
+
+  return new GameMap(grid, best.spawns, base, best.paths);
+}
+
+/**
+ * Hand-authored layout, kept for debugging/save compatibility.
+ * M1 used this; M2+ uses generateMap().
  */
 export function createHandmadeMap() {
   const grid = Array.from({ length: CONFIG.GRID_H }, () =>
     Array.from({ length: CONFIG.GRID_W }, () => TILE.BUILDABLE)
   );
 
-  const paths = [
-    // Path 1: upper route
-    [
-      [0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [6, 3],
-      [6, 4], [6, 5], [7, 5], [8, 5], [9, 5], [10, 5], [11, 5],
-      [11, 6], [11, 7], [12, 7], [13, 7], [14, 7], [15, 7],
-      [15, 8], [16, 8], [17, 8], [18, 8], [19, 8],
-      [19, 9], [20, 9], [21, 9],
-    ],
-    // Path 2: lower route
-    [
-      [0, 12], [1, 12], [2, 12], [3, 12], [4, 12],
-      [4, 11], [4, 10], [5, 10], [6, 10], [7, 10], [8, 10],
-      [8, 9], [8, 8], [9, 8], [10, 8], [11, 8],
-      [11, 9], [11, 10], [12, 10], [13, 10], [14, 10], [15, 10],
-      [15, 11], [16, 11], [17, 11], [18, 11],
-      [18, 10], [19, 10], [20, 10], [21, 10],
-    ],
-  ];
+  const path1 = [];
+  const path2 = [];
+  const midY = Math.floor(CONFIG.GRID_H / 2);
 
-  const spawns = [];
-  let base = null;
-
-  for (const path of paths) {
-    const [sx, sy] = path[0];
-    spawns.push({ x: sx, y: sy });
-    const [bx, by] = path[path.length - 1];
-    if (base === null) base = { x: bx, y: by };
-
-    for (const [x, y] of path) {
-      if (x === 0 && y === sy) continue; // spawn tile keeps SPAWN kind
-      grid[y][x] = TILE.PATH;
-    }
+  // Two gentle S-curves meeting at the base
+  for (let x = 1; x < CONFIG.GRID_W; x++) {
+    const wave = Math.round(Math.sin(x / 3) * 2);
+    path1.push({ x, y: Math.max(0, Math.min(CONFIG.GRID_H - 1, midY - 3 + wave)) });
+    path2.push({ x, y: Math.max(0, Math.min(CONFIG.GRID_H - 1, midY + 3 + wave)) });
   }
 
-  grid[base.y][base.x] = TILE.BASE;
-  for (const s of spawns) grid[s.y][s.x] = TILE.SPAWN;
+  const spawns = [{ x: 0, y: path1[0].y }, { x: 0, y: path2[0].y }];
+  const base = { x: CONFIG.GRID_W - 1, y: path1[path1.length - 1].y };
 
-  return new GameMap(grid, spawns, base);
+  for (const t of [...path1, ...path2]) grid[t.y][t.x] = TILE.PATH;
+  for (const s of spawns) grid[s.y][s.x] = TILE.SPAWN;
+  grid[base.y][base.x] = TILE.BASE;
+
+  return new GameMap(grid, spawns, base, [path1, path2]);
 }

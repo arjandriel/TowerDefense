@@ -18,8 +18,23 @@ export const CONFIG = {
     spawn: '#b04a4a',
     gridLine: '#0d1420',
     hudText: '#e8eef5',
+    enemy: {
+      grunt: '#d8a24a',
+      tank: '#8f4a9e',
+      scout: '#4aa6d8',
+      swarm: '#d84a4a',
+    },
   },
 
-  // Base (used from M4 onward, defined now for the HUD)
+  // Base (spec sections 4-5)
   BASE_HP: 100,
+  ENEMY_BASE_DAMAGE: 5, // HP lost when an enemy reaches the base
+
+  // Enemies (spec section 4)
+  SPAWN_INTERVAL_MS: 2000, // new enemy every 2s (shrinks with difficulty, M5)
+  ENEMY_SPEED: 40,         // px/sec at difficulty 1
+  ENEMY_HP: 20,            // baseline HP at difficulty 1
+
+  // Difficulty (M5 hook: difficulty = 1 + minutesAlive * 0.4)
+  DIFFICULTY_PER_MINUTE: 0.4,
 };
