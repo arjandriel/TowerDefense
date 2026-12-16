@@ -109,7 +109,7 @@ Purchaseable tower types (drawn as distinct canvas shapes; shop order = number k
 - **Upgrade cost:** `round(cost × 0.6 × currentLevel)` (Gun: 30 cr, then 60 cr). Max level 3.
 - **Placement:** select a type (shop button or keys 1–4) → click an empty buildable tile. The placed tower is **auto-selected**, so the upgrade/sell panel and its range ring appear immediately. Towers can't sit on paths.
 - **Selling:** right-click a tower (or use the panel's Sell button) for 60% of invested cost (base cost + all upgrade costs paid so far).
-- **Targeting:** shooters pick the enemy with the highest `pathIndex` in range — i.e. the one closest to the base — and fire projectiles at 250 px/s. Each shooter's projectile is visually distinct: the gun fires amber tracers with a short fading trail, the sniper a long thin blue streak with a bright head, the splash a purple orb with a pulsing glow (the Slow tower fires nothing).
+- **Targeting:** shooters pick the enemy with the highest `pathIndex` in range — i.e. the one closest to the base — and fire projectiles at 250 px/s. Each shooter's projectile is visually distinct: the gun fires amber tracers with a short fading trail, the sniper a long thin blue streak with a bright head, the splash a purple orb with a pulsing glow (the Slow tower fires nothing). Bullet size scales with the firing tower's level (×1.0 / ×1.25 / ×1.5 at levels 1–3).
 
 ## 7. Economy & Upgrades
 

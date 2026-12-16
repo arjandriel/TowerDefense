@@ -118,6 +118,7 @@ export class Tower {
       splashRadius: stats.splashRadius,
       speed: 250, // px/sec
       kind: this.typeName, // projectile visual, drawn per-type in projectile.js
+      level: this.level,   // bullet size scales with it (projectile.js)
     });
     play('shoot'); // throttled inside audio.js
     this.cooldown = 1000 / stats.fireRate;

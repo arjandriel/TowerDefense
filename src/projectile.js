@@ -12,6 +12,7 @@
  * Each shooter type flies its own projectile visual (tower.js tags every
  * projectile with `kind`): the gun fires amber tracers with a short trail,
  * the sniper a long thin blue streak, the splash a glowing purple orb.
+ * Bullets also grow with the firing tower's upgrade level.
  */
 import { play } from './audio.js';
 
@@ -88,48 +89,52 @@ export function drawProjectiles(ctx, projectiles) {
     const ux = dx / dist;
     const uy = dy / dist;
 
+    // Bullet size grows with the firing tower's level, mirroring the
+    // 0.25-per-level upgrade curve used for damage / splash radius
+    const s = 1 + 0.25 * ((p.level || 1) - 1);
+
     if (p.kind === 'sniper') {
       // Long thin streak with a bright head — reads as a precision shot
-      const len = 18;
+      const len = 18 * s;
       const g = ctx.createLinearGradient(p.x - ux * len, p.y - uy * len, p.x, p.y);
       g.addColorStop(0, 'rgba(74, 166, 216, 0)');
       g.addColorStop(1, 'rgba(168, 224, 252, 0.9)');
       ctx.strokeStyle = g;
-      ctx.lineWidth = 1; // explicit: canvas state leaks between frames
+      ctx.lineWidth = 1 * s; // explicit: canvas state leaks between frames
       ctx.beginPath();
       ctx.moveTo(p.x - ux * len, p.y - uy * len);
       ctx.lineTo(p.x, p.y);
       ctx.stroke();
       ctx.fillStyle = '#eaf6fd';
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 2 * s, 0, Math.PI * 2);
       ctx.fill();
     } else if (p.kind === 'splash') {
       // Purple orb with a soft pulsing glow — reads as a lobbed bomb
       const pulse = 0.7 + 0.3 * Math.sin(now / 160);
       ctx.fillStyle = `rgba(143, 74, 158, ${0.3 * pulse})`;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 7 * s, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#c075d8';
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 4 * s, 0, Math.PI * 2);
       ctx.fill();
     } else {
       // Gun: fast amber tracer with a short fading trail
-      const len = 10;
+      const len = 10 * s;
       const g = ctx.createLinearGradient(p.x - ux * len, p.y - uy * len, p.x, p.y);
       g.addColorStop(0, 'rgba(216, 162, 74, 0)');
       g.addColorStop(1, 'rgba(244, 213, 140, 0.9)');
       ctx.strokeStyle = g;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2 * s;
       ctx.beginPath();
       ctx.moveTo(p.x - ux * len, p.y - uy * len);
       ctx.lineTo(p.x, p.y);
       ctx.stroke();
       ctx.fillStyle = '#ffdf9e';
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 2.5 * s, 0, Math.PI * 2);
       ctx.fill();
     }
   }
