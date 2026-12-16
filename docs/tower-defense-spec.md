@@ -124,6 +124,7 @@ Two currencies:
 
 **Meta-credits (permanent, saved across runs):**
 - Earned at game over (section 5); spent in the meta shop on the game-over screen.
+- While a run is active, the shop sidebar shows a live projection of the award — `floor(kills / 10 + minutesAlive × 5)` — as "This run: +N meta-credits earned".
 - Level N of any upgrade costs 50 × N meta-credits:
 
   | Upgrade | Effect per level | Max levels |
@@ -153,7 +154,7 @@ Two currencies:
 
 - **Canvas HUD strip (top 24 px):** `mm:ss · diff ×N.NN · kills · leaks · alive · income +N/s`.
 - **Base HP bar** bottom-left of the canvas with a numeric readout; a placement hint line sits just above it.
-- **Shop sidebar (right):** credits + meta-credits; tower buttons with costs (keys 1–4); selected-tower panel (live stats, Upgrade/Sell with costs); global upgrades (Income, Repair); New map (`R`) and Sound (`M`) buttons; controls hint.
+- **Shop sidebar (right):** credits, meta-credits balance, and a live "This run: +N meta-credits earned" projection of the game-over award; tower buttons with costs (keys 1–4); selected-tower panel (live stats, Upgrade/Sell with costs); global upgrades (Income, Repair); New map (`R`) and Sound (`M`) buttons; controls hint.
 - **Kill floaters:** "+N cr" text drifts up and fades out (~0.9 s) on every kill.
 - **Game over screen:** stats + meta-credit award + meta shop + "New run" button.
 - **Resume screen:** saved-run summary (time/kills/credits/routes) + "Continue run" / "Start new run".

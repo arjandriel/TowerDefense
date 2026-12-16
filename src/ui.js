@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { TOWER_TYPES, MAX_LEVEL } from './tower.js';
-import { meta } from './meta.js';
+import { meta, metaAward } from './meta.js';
 import { isMuted } from './audio.js';
 
 // Tower buttons in this order; number keys 1-4 map onto them.
@@ -29,6 +29,8 @@ export function initShop(root, state, actions) {
   root.appendChild(creditsLabel);
   const metaLabel = el('div', 'hint');
   root.appendChild(metaLabel);
+  const earnedLabel = el('div', 'hint');
+  root.appendChild(earnedLabel);
 
   // --- Tower buttons --------------------------------------------------------
   const towerSection = el('div', 'section');
@@ -91,6 +93,8 @@ export function initShop(root, state, actions) {
   function refresh() {
     creditsLabel.textContent = `Credits: ${Math.floor(state.credits)}`;
     metaLabel.textContent = `Meta-credits: ${meta.credits}`;
+    // Live projection of the game-over award: what this run is worth so far
+    earnedLabel.textContent = `This run: +${metaAward(state.enemiesKilled, state.time)} meta-credits earned`;
 
     // Tower buttons: highlight selected, dim unaffordable
     for (const name of SHOP_TOWERS) {
