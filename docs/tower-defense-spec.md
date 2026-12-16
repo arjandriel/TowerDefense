@@ -38,10 +38,12 @@ tower-defense/
 ## 3. Map & Path Generation
 
 - Map: **24×16 grid of 32px tiles** (768×512 canvas). Tiles can be: buildable, path, base, spawn.
-- 1–3 spawn points on the left edge, base at a random tile on the right side.
-- For each route, generate a random waypoint path from spawn to base (e.g. 3–5 waypoints with randomized horizontal/vertical jitter), then rasterize it to path tiles.
-- Paths must never overlap except near the base (allowed, keeps it readable). All paths end at the base tile.
-- Validation: re-generate (up to N attempts) if a path is degenerate (length 0, loops back excessively).
+- 1–3 spawn points on the left edge (spawn rows kept ≥2 apart so spawns never touch), base at a random tile on the right side.
+- For each route, generate a random waypoint path from spawn to base (e.g. 3–5 waypoints with randomized horizontal/vertical jitter), then rasterize it to path tiles. Waypoints are constrained so x never decreases past the base column and vertical moves on the base column only move toward the base row — a route can never walk *through* the base and continue.
+- **Base guarantee:** the base tile is always the LAST tile of every route, appearing exactly once.
+- **Spacing guarantee:** every path tile keeps at least one free (buildable) 4-neighbor — no two path tiles may touch, so there is always room for a tower next to any path. Exception: inside a 3-tile radius of the base, routes are allowed to converge and share tiles (spec: "except near the base").
+- Paths must never overlap or self-intersect outside the convergence zone.
+- Validation: re-generate (up to N attempts) if a route is degenerate (too short), loops, or violates spacing/base guarantees; keep the best attempt (most routes), fall back to a straight middle-row path if all attempts fail.
 - Every path tile is a "no-build" tile; remaining tiles are buildable.
 
 ## 4. Enemies

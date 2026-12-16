@@ -265,6 +265,24 @@ export function generateMap(rng = Math.random, maxAttempts = 50) {
 }
 
 /**
+ * Rebuild a GameMap from serialized save data (spec section 9). The grid is
+ * derived from paths/spawns/base exactly like generateMap() does; the caller
+ * (save.js) validates the data first.
+ */
+export function mapFromData({ spawns, base, paths }) {
+  const grid = Array.from({ length: CONFIG.GRID_H }, () =>
+    Array.from({ length: CONFIG.GRID_W }, () => TILE.BUILDABLE)
+  );
+  for (const tiles of paths) {
+    for (const t of tiles) grid[t.y][t.x] = TILE.PATH;
+  }
+  for (const s of spawns) grid[s.y][s.x] = TILE.SPAWN;
+  grid[base.y][base.x] = TILE.BASE;
+
+  return new GameMap(grid, spawns, base, paths);
+}
+
+/**
  * Hand-authored layout, kept for debugging/save compatibility.
  * M1 used this; M2+ uses generateMap().
  */

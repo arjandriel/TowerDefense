@@ -5,6 +5,8 @@ import { Tower, TOWER_TYPES, MAX_LEVEL } from './tower.js';
 import { updateProjectiles, drawProjectiles } from './projectile.js';
 import { initShop } from './ui.js';
 import { initGameOver } from './gameover.js';
+import { initResume } from './resume.js';
+import { saveGame, saveMetaOnly, loadSave, clearSave, applyMeta, restoreRun, SAVE_INTERVAL_MS } from './save.js';
 import { meta, metaAward, runStartCredits, runBaseHp, damageMul, spawnMul, hpScale } from './meta.js';
 
 // --- Canvas setup -----------------------------------------------------------
@@ -78,11 +80,12 @@ function pickEnemyType() {
   return 'grunt';
 }
 
-/** End the run: award meta-credits and show the game-over overlay. */
+/** End the run: award meta-credits, persist meta, show the game-over overlay. */
 function endRun() {
   state.gameOver = true;
   const earned = metaAward(state.enemiesKilled, state.time);
   meta.credits += earned;
+  saveMetaOnly(); // bank the award immediately; drop the dead run from the save
   gameover.show({ time: state.time, killed: state.enemiesKilled, earned });
 }
 
@@ -143,7 +146,10 @@ function restartRun() {
   state.selectedType = null;
   state.selectedTower = null;
   state.gameOver = false;
+  resumePending = false;
+  resume.hide();
   gameover.hide();
+  saveGame(state); // persist the fresh run right away (spec section 9)
 }
 
 /** Sell a tower for the configured refund and remove it. */
@@ -209,17 +215,53 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// --- Shop sidebar + game-over overlay ---------------------------------------
+// --- Shop sidebar + game-over + resume overlays ------------------------------
 
 const shop = initShop(document.getElementById('shop'), state, actions);
 const gameover = initGameOver(document.getElementById('gameover'), {
   newRun() {
     restartRun();
   },
+  onMetaBuy() {
+    saveMetaOnly(); // bank meta purchases immediately (spec section 9)
+  },
 });
 
-// Boot the first run (meta-boosted credits / base HP).
-restartRun();
+// While the resume overlay is up, the game is paused (no updates, no autosave).
+let resumePending = false;
+
+const resume = initResume(document.getElementById('resume'), {
+  continueRun() {
+    resumePending = false;
+    resume.hide();
+    restoreRun(savedRun, state);
+  },
+  newRun() {
+    clearSave();
+    restartRun();
+  },
+});
+
+// --- Boot (spec section 9) ----------------------------------------------------
+// Restore meta state first; then either offer to continue a saved run or
+// start a fresh one (meta-boosted credits / base HP).
+
+let savedRun = null;
+const save = loadSave();
+if (save && save.meta) applyMeta(save.meta);
+
+if (save && save.run) {
+  savedRun = save.run;
+  resumePending = true;
+  resume.show({
+    time: savedRun.time,
+    killed: savedRun.enemiesKilled,
+    credits: Math.round(savedRun.credits),
+    routes: savedRun.map.paths.length,
+  });
+} else {
+  restartRun();
+}
 
 // --- Game loop ---------------------------------------------------------------
 // Fixed-timestep update + render each animation frame (spec section 2).
@@ -227,6 +269,12 @@ restartRun();
 const TICK_MS = 1000 / CONFIG.TICK_FPS;
 let lastTime = performance.now();
 let accumulator = 0;
+let lastSaveAt = performance.now();
+
+// Auto-save every 5 seconds while a run is active (spec section 9).
+window.addEventListener('beforeunload', () => {
+  if (!state.gameOver && !resumePending) saveGame(state);
+});
 
 function update(dtMs) {
   state.time += dtMs / 1000;
@@ -319,7 +367,7 @@ function frame(now) {
   accumulator += now - lastTime;
   lastTime = now;
 
-  if (!state.gameOver) {
+  if (!state.gameOver && !resumePending) {
     const maxTicks = 5;
     let ticks = 0;
     while (accumulator >= TICK_MS && ticks < maxTicks) {
@@ -327,9 +375,15 @@ function frame(now) {
       accumulator -= TICK_MS;
       ticks++;
     }
-    if (accumulator >= TICK_MS) accumulator = 0;
+    if (accumulator >= TICK_MS) accumulator = 0; // drop time after a stall
+
+    // Autosave cadence (spec section 9)
+    if (now - lastSaveAt >= SAVE_INTERVAL_MS) {
+      lastSaveAt = now;
+      saveGame(state);
+    }
   } else {
-    accumulator = 0; // run frozen; discard any accumulated time
+    accumulator = 0; // run frozen (or awaiting resume choice); discard accumulated time
   }
 
   render();
@@ -339,4 +393,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Dev/test hook (used by headless browser checks; harmless in production)
-window.__debug = { state, meta, gameover, restartRun };
+window.__debug = { state, meta, gameover, resume, restartRun, saveGame, saveMetaOnly, loadSave, clearSave };

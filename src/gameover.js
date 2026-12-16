@@ -36,7 +36,8 @@ export function initGameOver(root, actions) {
   for (const key of Object.keys(CONFIG.META_UPGRADES)) {
     const btn = el('button');
     btn.addEventListener('click', () => {
-      buyMeta(key);
+      const bought = buyMeta(key);
+      if (bought && actions.onMetaBuy) actions.onMetaBuy(); // persist immediately
       refresh();
     });
     panel.appendChild(btn);
