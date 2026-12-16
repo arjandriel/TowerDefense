@@ -4,6 +4,8 @@ import { Enemy } from './enemy.js';
 import { Tower, TOWER_TYPES, MAX_LEVEL } from './tower.js';
 import { updateProjectiles, drawProjectiles } from './projectile.js';
 import { initShop } from './ui.js';
+import { initGameOver } from './gameover.js';
+import { meta, metaAward, runStartCredits, runBaseHp, damageMul, spawnMul, hpScale } from './meta.js';
 
 // --- Canvas setup -----------------------------------------------------------
 
@@ -18,20 +20,21 @@ const TYPE_KEYS = ['gun', 'sniper', 'splash', 'field'];
 // --- Game state -------------------------------------------------------------
 
 const state = {
-  map: generateMap(), // M2: procedural
+  map: generateMap(), // procedural (M2)
   enemies: [],
   towers: [],
   projectiles: [],
-  credits: CONFIG.START_CREDITS,
-  incomeLevel: 0, // global upgrade: credits/sec (spec section 7)
-  baseHp: CONFIG.BASE_HP,
+  credits: 0,          // set in restartRun (base + meta bonus)
+  incomeLevel: 0,      // global upgrade: credits/sec (spec section 7)
+  baseHp: 0,           // set in restartRun (base + meta bonus)
+  maxBaseHp: 0,
   enemiesSpawned: 0,
   enemiesKilled: 0,
   spawnTimer: 0, // ms until the next spawn
   time: 0,       // seconds alive
   selectedType: null,   // tower type chosen for placement
   selectedTower: null,  // placed tower selected (upgrade/sell/range)
-  // M5 will add: enemy variety unlock, game over screen, meta shop.
+  gameOver: false,      // run ended: updates stop, overlay shows
 };
 
 function difficulty() {
@@ -46,6 +49,41 @@ function incomeRate() {
 /** Tower already occupying a tile, if any. */
 function towerAt(tileX, tileY) {
   return state.towers.find((t) => t.tileX === tileX && t.tileY === tileY) || null;
+}
+
+/**
+ * Spawn interval in ms (spec sections 4 & 8): base interval shrinks with
+ * difficulty (floor 0.5s), meta spawn-rate upgrade stretches it.
+ */
+function spawnIntervalMs() {
+  return Math.max(CONFIG.SPAWN_INTERVAL_MIN_MS, CONFIG.SPAWN_INTERVAL_MS / difficulty()) * spawnMul();
+}
+
+/**
+ * Weighted-random enemy type among those unlocked at the current difficulty
+ * (spec section 4: Tank/Scout/Swarm unlock as difficulty rises).
+ */
+function pickEnemyType() {
+  const available = ['grunt'];
+  for (const [type, threshold] of Object.entries(CONFIG.UNLOCK_DIFFICULTY)) {
+    if (difficulty() >= threshold) available.push(type);
+  }
+  let total = 0;
+  for (const type of available) total += CONFIG.SPAWN_WEIGHTS[type];
+  let roll = Math.random() * total;
+  for (const type of available) {
+    roll -= CONFIG.SPAWN_WEIGHTS[type];
+    if (roll <= 0) return type;
+  }
+  return 'grunt';
+}
+
+/** End the run: award meta-credits and show the game-over overlay. */
+function endRun() {
+  state.gameOver = true;
+  const earned = metaAward(state.enemiesKilled, state.time);
+  meta.credits += earned;
+  gameover.show({ time: state.time, killed: state.enemiesKilled, earned });
 }
 
 // --- Shop actions -----------------------------------------------------------
@@ -76,31 +114,36 @@ const actions = {
     state.incomeLevel++;
   },
   repairBase() {
-    if (state.baseHp >= CONFIG.BASE_HP) return;
+    if (state.baseHp >= state.maxBaseHp) return;
     if (state.credits < CONFIG.REPAIR_COST) return;
     state.credits -= CONFIG.REPAIR_COST;
-    state.baseHp = Math.min(CONFIG.BASE_HP, state.baseHp + CONFIG.REPAIR_AMOUNT);
+    state.baseHp = Math.min(state.maxBaseHp, state.baseHp + CONFIG.REPAIR_AMOUNT);
   },
   newMap() {
+    // Spec section 10: confirm if a run is already active
+    if (!state.gameOver && state.time > 1 && !window.confirm('Restart the current run?')) return;
     restartRun();
   },
 };
 
-/** Start a fresh run (new map, credits, enemies). M5 will hook game-over here. */
+/** Start a fresh run: new map, meta-boosted credits and base HP. */
 function restartRun() {
   state.map = generateMap();
   state.enemies = [];
   state.towers = [];
   state.projectiles = [];
-  state.credits = CONFIG.START_CREDITS;
+  state.credits = runStartCredits();
   state.incomeLevel = 0;
-  state.baseHp = CONFIG.BASE_HP;
+  state.baseHp = runBaseHp();
+  state.maxBaseHp = state.baseHp;
   state.enemiesSpawned = 0;
   state.enemiesKilled = 0;
   state.spawnTimer = 0;
   state.time = 0;
   state.selectedType = null;
   state.selectedTower = null;
+  state.gameOver = false;
+  gameover.hide();
 }
 
 /** Sell a tower for the configured refund and remove it. */
@@ -162,13 +205,21 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key.toLowerCase() === 'r') {
-    restartRun();
+    actions.newMap();
   }
 });
 
-// --- Shop sidebar -----------------------------------------------------------
+// --- Shop sidebar + game-over overlay ---------------------------------------
 
 const shop = initShop(document.getElementById('shop'), state, actions);
+const gameover = initGameOver(document.getElementById('gameover'), {
+  newRun() {
+    restartRun();
+  },
+});
+
+// Boot the first run (meta-boosted credits / base HP).
+restartRun();
 
 // --- Game loop ---------------------------------------------------------------
 // Fixed-timestep update + render each animation frame (spec section 2).
@@ -183,20 +234,27 @@ function update(dtMs) {
   // Income global upgrade accrues credits over time (spec section 7)
   state.credits += incomeRate() * (dtMs / 1000);
 
-  // Enemy spawning (M2). Interval shrinking + variety arrive in M5.
+  // Enemy spawning: interval shrinks with difficulty, types unlock with
+  // difficulty, swarms arrive in bursts (spec sections 4 & 8).
   state.spawnTimer -= dtMs;
   if (state.spawnTimer <= 0) {
     const path = state.map.paths[Math.floor(Math.random() * state.map.paths.length)];
-    state.enemies.push(new Enemy('grunt', path));
-    state.enemiesSpawned++;
-    state.spawnTimer += CONFIG.SPAWN_INTERVAL_MS;
+    const type = pickEnemyType();
+    const scale = hpScale(state.time); // (1 + 0.25*min)^1.5 HP growth
+    const count = type === 'swarm' ? CONFIG.SWARM_BURST_SIZE : 1;
+    for (let i = 0; i < count; i++) {
+      state.enemies.push(new Enemy(type, path, scale));
+      state.enemiesSpawned++;
+    }
+    state.spawnTimer += spawnIntervalMs();
   }
 
   // Reset slow each tick so field towers re-apply it fresh
   for (const enemy of state.enemies) enemy.slowMul = 1;
 
-  // Towers act: fields slow, shooters fire projectiles
-  for (const tower of state.towers) tower.update(dtMs, state.enemies, state.projectiles);
+  // Towers act: fields slow, shooters fire projectiles (meta damage bonus)
+  const dmgMul = damageMul();
+  for (const tower of state.towers) tower.update(dtMs, state.enemies, state.projectiles, dmgMul);
 
   // Move projectiles; apply damage on impact
   state.projectiles = updateProjectiles(state.projectiles, state.enemies);
@@ -214,6 +272,9 @@ function update(dtMs) {
     }
     return true;
   });
+
+  // Base destroyed => run over (spec section 5)
+  if (state.baseHp <= 0 && !state.gameOver) endRun();
 }
 
 function render() {
@@ -235,12 +296,12 @@ function render() {
 
   // Base HP bar (bottom-left of canvas)
   const barW = 120, barH = 10, bx = 8, by = canvas.height - 22;
-  const frac = state.baseHp / CONFIG.BASE_HP;
+  const frac = state.baseHp / state.maxBaseHp;
   ctx.fillStyle = '#0d1420';
   ctx.fillRect(bx, by, barW, barH);
   ctx.fillStyle = frac > 0.5 ? '#5fd068' : frac > 0.25 ? '#d8a24a' : '#d84a4a';
   ctx.fillRect(bx, by, barW * frac, barH);
-  ctx.fillText(`Base ${Math.ceil(state.baseHp)}/${CONFIG.BASE_HP}`, bx + barW + 8, by + barH - 1);
+  ctx.fillText(`Base ${Math.ceil(state.baseHp)}/${state.maxBaseHp}`, bx + barW + 8, by + barH - 1);
 
   // Placement hint
   ctx.fillText(
@@ -258,17 +319,24 @@ function frame(now) {
   accumulator += now - lastTime;
   lastTime = now;
 
-  const maxTicks = 5;
-  let ticks = 0;
-  while (accumulator >= TICK_MS && ticks < maxTicks) {
-    update(TICK_MS);
-    accumulator -= TICK_MS;
-    ticks++;
+  if (!state.gameOver) {
+    const maxTicks = 5;
+    let ticks = 0;
+    while (accumulator >= TICK_MS && ticks < maxTicks) {
+      update(TICK_MS);
+      accumulator -= TICK_MS;
+      ticks++;
+    }
+    if (accumulator >= TICK_MS) accumulator = 0;
+  } else {
+    accumulator = 0; // run frozen; discard any accumulated time
   }
-  if (accumulator >= TICK_MS) accumulator = 0;
 
   render();
   requestAnimationFrame(frame);
 }
 
 requestAnimationFrame(frame);
+
+// Dev/test hook (used by headless browser checks; harmless in production)
+window.__debug = { state, meta, gameover, restartRun };

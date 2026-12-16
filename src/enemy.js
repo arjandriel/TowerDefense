@@ -18,7 +18,14 @@ export const ENEMY_TYPES = {
  * center at ENEMY_SPEED * type.speedMul * difficulty px/sec.
  */
 export class Enemy {
-  constructor(typeName, pathTiles) {
+  /**
+   * @param {string} typeName  grunt/tank/scout/swarm
+   * @param {Array}  pathTiles ordered tiles ending at the base
+   * @param {number} hpScale   time-based HP multiplier (spec section 4:
+   *                           (1 + 0.25*minutesAlive)^1.5), computed by the
+   *                           caller at spawn time
+   */
+  constructor(typeName, pathTiles, hpScale = 1) {
     this.typeName = typeName;
     this.type = ENEMY_TYPES[typeName];
     this.path = pathTiles; // [{x, y}, ...] — ordered tiles, last one is the base
@@ -29,7 +36,7 @@ export class Enemy {
     this.y = this.path[0].y * T + T / 2;
     this.pathIndex = 1; // next tile to walk toward
 
-    this.maxHp = CONFIG.ENEMY_HP * this.type.hpMul;
+    this.maxHp = CONFIG.ENEMY_HP * this.type.hpMul * hpScale;
     this.hp = this.maxHp;
     this.reachedBase = false;
     this.slowMul = 1; // reset to 1 each tick; field towers lower it

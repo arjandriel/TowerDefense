@@ -71,7 +71,7 @@ export class Tower {
    * the game loop before towers run, so fields apply their slow here.
    * Shooters spawn projectiles into the provided array.
    */
-  update(dtMs, enemies, projectiles) {
+  update(dtMs, enemies, projectiles, damageMul = 1) {
     const stats = this.effectiveStats();
 
     if (this.typeName === 'field') {
@@ -105,7 +105,7 @@ export class Tower {
       x: this.x,
       y: this.y,
       target,
-      damage: stats.damage,
+      damage: Math.round(stats.damage * damageMul),
       splashRadius: stats.splashRadius,
       speed: 250, // px/sec
     });

@@ -49,4 +49,22 @@ export const CONFIG = {
   INCOME_RATE_PER_LEVEL: 0.5, // credits/sec gained per income level
   REPAIR_COST: 30,          // base repair purchase cost (repeatable)
   REPAIR_AMOUNT: 25,        // HP healed per repair
+
+  // Difficulty scaling (spec sections 4 & 8)
+  ENEMY_HP_SCALE_PER_MIN: 0.25, // hp multiplier = (1 + 0.25*minutes)^EXP
+  ENEMY_HP_SCALE_EXP: 1.5,      // steepens forever, never caps
+  SPAWN_INTERVAL_MIN_MS: 500,   // spawn interval floor as difficulty rises
+  UNLOCK_DIFFICULTY: { tank: 1.5, scout: 2.0, swarm: 2.5 }, // type unlock thresholds
+  SPAWN_WEIGHTS: { grunt: 3, scout: 2, tank: 1, swarm: 1.5 }, // relative pick weights
+  SWARM_BURST_SIZE: 4,          // swarms spawn in bursts of N
+
+  // Meta upgrades (spec section 7) — permanent, saved in M6
+  META_CREDIT_KILL_DIV: 10,     // game-over award = kills/DIV + minutes*PER_MINUTE
+  META_CREDIT_PER_MINUTE: 5,
+  META_UPGRADES: {
+    startCredits: { name: 'Start credits', maxLevel: 5, costBase: 50, perLevel: 100, unit: 'cr' },
+    baseHp:       { name: 'Base HP',       maxLevel: 5, costBase: 50, perLevel: 25,  unit: 'hp' },
+    towerDamage:  { name: 'Tower damage',  maxLevel: 8, costBase: 50, perLevel: 0.05, unit: '%' },
+    spawnRate:    { name: 'Enemy spawn rate', maxLevel: 5, costBase: 50, perLevel: 0.05, unit: '%', invert: true },
+  },
 };

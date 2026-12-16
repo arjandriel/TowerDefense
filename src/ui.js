@@ -1,5 +1,6 @@
 import { CONFIG } from './config.js';
 import { TOWER_TYPES, MAX_LEVEL } from './tower.js';
+import { meta } from './meta.js';
 
 // Tower buttons in this order; number keys 1-4 map onto them.
 const SHOP_TOWERS = ['gun', 'sniper', 'splash', 'field'];
@@ -25,6 +26,8 @@ export function initShop(root, state, actions) {
   root.appendChild(el('h2', null, 'Shop'));
   const creditsLabel = el('div', 'credits');
   root.appendChild(creditsLabel);
+  const metaLabel = el('div', 'hint');
+  root.appendChild(metaLabel);
 
   // --- Tower buttons --------------------------------------------------------
   const towerSection = el('div', 'section');
@@ -83,6 +86,7 @@ export function initShop(root, state, actions) {
   // --- Refresh: sync all labels/disabled states from live state -------------
   function refresh() {
     creditsLabel.textContent = `Credits: ${Math.floor(state.credits)}`;
+    metaLabel.textContent = `Meta-credits: ${meta.credits}`;
 
     // Tower buttons: highlight selected, dim unaffordable
     for (const name of SHOP_TOWERS) {
@@ -119,7 +123,7 @@ export function initShop(root, state, actions) {
     incomeBtn.disabled = incomeMaxed || state.credits < incomeCost;
 
     // Base repair
-    const full = state.baseHp >= CONFIG.BASE_HP;
+    const full = state.baseHp >= state.maxBaseHp;
     repairBtn.textContent = full
       ? 'Base at full HP'
       : `Repair +${CONFIG.REPAIR_AMOUNT} HP (${CONFIG.REPAIR_COST} cr)`;

@@ -97,3 +97,94 @@ canvas#game {
   color: #9fb3c8;
   white-space: pre-line;
 }
+
+/* --- Game-over overlay ------------------------------------------------------ */
+
+#gameover {
+  position: fixed;
+  inset: 0;
+  background: rgba(13, 20, 32, 0.88);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 10;
+}
+
+#gameover[hidden] {
+  display: none;
+}
+
+#gameover .panel {
+  width: 340px;
+  background: #1b2330;
+  border: 2px solid #2e3d4f;
+  border-radius: 6px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#gameover h2 {
+  font-size: 22px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #d84a4a;
+}
+
+#gameover .stats {
+  font-size: 14px;
+  white-space: pre-line;
+  color: #e8eef5;
+}
+
+#gameover .award {
+  font-size: 16px;
+  font-weight: 700;
+  color: #d8a24a;
+}
+
+#gameover .credits {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+#gameover button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid #2e3d4f;
+  border-radius: 4px;
+  background: #232d3b;
+  color: #e8eef5;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#gameover button:hover {
+  background: #2e3d4f;
+}
+
+#gameover button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#gameover button.primary {
+  background: #2e5a40;
+  font-weight: 700;
+  text-align: center;
+}
+
+#gameover button.primary:hover {
+  background: #3f8f5f;
+}
+
+#gameover .hint {
+  font-size: 11px;
+  color: #9fb3c8;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
