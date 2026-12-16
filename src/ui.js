@@ -4,7 +4,7 @@ import { meta } from './meta.js';
 import { isMuted } from './audio.js';
 
 // Tower buttons in this order; number keys 1-4 map onto them.
-const SHOP_TOWERS = ['gun', 'sniper', 'splash', 'field'];
+const SHOP_TOWERS = ['gun', 'sniper', 'splash', 'slow'];
 
 /**
  * Builds and manages the shop sidebar DOM.
@@ -144,7 +144,7 @@ export function initShop(root, state, actions) {
 function describeTower(tw) {
   const s = tw.effectiveStats();
   const lines = [`${tw.type.name} — Lv ${tw.level}`];
-  if (tw.typeName === 'field') {
+  if (tw.typeName === 'slow') {
     lines.push(`Slow: ${Math.round((1 - s.slow) * 100)}%  Radius: ${Math.round(s.radius / CONFIG.TILE_SIZE)} tiles`);
   } else {
     lines.push(`Damage: ${s.damage}  Range: ${Math.round(s.range / CONFIG.TILE_SIZE)} tiles`);

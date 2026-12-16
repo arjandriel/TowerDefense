@@ -9,14 +9,22 @@ export const TOWER_TYPES = {
   gun:    { name: 'Gun',    cost: 50,  damage: 8,  fireRate: 2,   range: 90,  color: '#d8a24a' },
   sniper: { name: 'Sniper', cost: 120, damage: 30, fireRate: 0.5, range: 220, color: '#4aa6d8' },
   splash: { name: 'Splash', cost: 100, damage: 12, fireRate: 1,   range: 110, splashRadius: 50, color: '#8f4a9e' },
-  field:  { name: 'Field',  cost: 80,  slow: 0.5,  radius: 80,    color: '#5fd068' },
+  slow:   { name: 'Slow',   cost: 80,  slow: 0.5,  radius: 80,    color: '#5fd068' },
 };
 
 export const MAX_LEVEL = 3;
 
+/** Tower type names stored in saves before the Field→Slow rename. */
+const LEGACY_TYPE_NAMES = { field: 'slow' };
+
+/** Map a (possibly legacy) saved tower type name to its current key. */
+export function normalizeTypeName(name) {
+  return LEGACY_TYPE_NAMES[name] ?? name;
+}
+
 /**
  * A placed tower. Shooters pick the enemy closest to the base (highest
- * pathIndex) within range and fire projectiles at it. Field towers apply
+ * pathIndex) within range and fire projectiles at it. Slow towers apply
  * a slow multiplier to every enemy inside their radius.
  */
 export class Tower {
@@ -41,7 +49,7 @@ export class Tower {
       fireRate: t.fireRate * (1 + 0.2 * lvl),
       range: Math.round(t.range * (1 + 0.1 * lvl)),
       splashRadius: t.splashRadius ? Math.round(t.splashRadius * (1 + 0.25 * lvl)) : 0,
-      // Field slow: stronger with level (0.5 => 42.5% => 35% speed left)
+      // Slow strength: stronger with level (0.5 => 42.5% => 35% speed left)
       slow: Math.max(0.25, (t.slow || 0) - 0.1 * lvl),
       radius: Math.round((t.radius || 0) * (1 + 0.1 * lvl)),
     };
@@ -69,13 +77,13 @@ export class Tower {
 
   /**
    * Advance the tower. Enemies get their slowMul reset to 1 each tick by
-   * the game loop before towers run, so fields apply their slow here.
+   * the game loop before towers run, so slow towers apply their multiplier here.
    * Shooters spawn projectiles into the provided array.
    */
   update(dtMs, enemies, projectiles, damageMul = 1) {
     const stats = this.effectiveStats();
 
-    if (this.typeName === 'field') {
+    if (this.typeName === 'slow') {
       for (const enemy of enemies) {
         const d = Math.hypot(enemy.x - this.x, enemy.y - this.y);
         if (d <= stats.radius) {
@@ -133,7 +141,7 @@ export class Tower {
   /** Draw the tower's range as a translucent circle. */
   drawRange(ctx) {
     const stats = this.effectiveStats();
-    const r = this.typeName === 'field' ? stats.radius : stats.range;
+    const r = this.typeName === 'slow' ? stats.radius : stats.range;
     ctx.strokeStyle = 'rgba(232, 238, 245, 0.35)';
     ctx.beginPath();
     ctx.arc(this.x, this.y, r, 0, Math.PI * 2);

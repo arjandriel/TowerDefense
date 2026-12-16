@@ -39,7 +39,7 @@ export class Enemy {
     this.maxHp = CONFIG.ENEMY_HP * this.type.hpMul * hpScale;
     this.hp = this.maxHp;
     this.reachedBase = false;
-    this.slowMul = 1; // reset to 1 each tick; field towers lower it
+    this.slowMul = 1; // reset to 1 each tick; slow towers lower it
     this.flash = 0;   // 1 right after taking damage, decays to 0 (hit flash)
     this.age = 0;     // ms alive; drives the spawn pop-in animation
   }
@@ -89,23 +89,40 @@ export class Enemy {
     return false;
   }
 
-  /** Draw the enemy: colored dot + HP bar, pop-in on spawn, white hit flash. */
+  /** Draw the enemy: colored dot + HP bar, pop-in on spawn, white hit flash,
+   *  icy tint + pulsing frost ring while a slow tower is acting on it. */
   draw(ctx) {
     const { COLORS: C } = CONFIG;
     const color = C.enemy[this.typeName] || '#cccccc';
 
     // Body — pops in over the first 150ms after spawning
     const pop = Math.min(1, this.age / 150);
+    const r = 3 + 7 * pop;
     ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.arc(this.x, this.y, 3 + 7 * pop, 0, Math.PI * 2);
+    ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
     ctx.fill();
+
+    // Slow effect: icy tint (stronger the slower) + a pulsing frost ring
+    if (this.slowMul < 1) {
+      const strength = Math.min(1, (1 - this.slowMul) / 0.5); // 0.5 slow => full tint
+      ctx.fillStyle = `rgba(140, 200, 255, ${0.4 * strength})`;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 120); // ~2.5s period
+      ctx.strokeStyle = `rgba(160, 220, 255, ${0.35 + 0.4 * pulse})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, r + 3 + 2 * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // Hit flash: brief white overlay right after taking damage
     if (this.flash > 0) {
       ctx.fillStyle = `rgba(255, 255, 255, ${0.55 * this.flash})`;
       ctx.beginPath();
-      ctx.arc(this.x, this.y, 3 + 7 * pop, 0, Math.PI * 2);
+      ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
       ctx.fill();
     }
 

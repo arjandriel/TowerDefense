@@ -18,7 +18,7 @@ canvas.width = CONFIG.GRID_W * CONFIG.TILE_SIZE;
 canvas.height = CONFIG.GRID_H * CONFIG.TILE_SIZE;
 
 // Tower type order for number-key selection (1-4)
-const TYPE_KEYS = ['gun', 'sniper', 'splash', 'field'];
+const TYPE_KEYS = ['gun', 'sniper', 'splash', 'slow'];
 
 // --- Game state -------------------------------------------------------------
 
@@ -194,8 +194,9 @@ canvas.addEventListener('click', (e) => {
     const cost = TOWER_TYPES[state.selectedType].cost;
     if (state.map.canBuildAt(tileX, tileY) && state.credits >= cost) {
       state.credits -= cost;
-      state.towers.push(new Tower(state.selectedType, tileX, tileY));
-      state.selectedTower = null;
+      const tw = new Tower(state.selectedType, tileX, tileY);
+      state.towers.push(tw);
+      state.selectedTower = tw; // auto-select: upgrade/sell panel shows immediately
       play('place');
     } else {
       play('error'); // not buildable or not affordable
@@ -323,10 +324,10 @@ function update(dtMs) {
     state.spawnTimer += spawnIntervalMs();
   }
 
-  // Reset slow each tick so field towers re-apply it fresh
+  // Reset slow each tick so slow towers re-apply it fresh
   for (const enemy of state.enemies) enemy.slowMul = 1;
 
-  // Towers act: fields slow, shooters fire projectiles (meta damage bonus)
+  // Towers act: slows slow enemies, shooters fire projectiles (meta damage bonus)
   const dmgMul = damageMul();
   for (const tower of state.towers) tower.update(dtMs, state.enemies, state.projectiles, dmgMul);
 

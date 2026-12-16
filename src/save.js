@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 import { mapFromData } from './map.js';
 import { Enemy } from './enemy.js';
-import { Tower, TOWER_TYPES, MAX_LEVEL } from './tower.js';
+import { Tower, TOWER_TYPES, MAX_LEVEL, normalizeTypeName } from './tower.js';
 import { meta } from './meta.js';
 
 /**
@@ -92,8 +92,9 @@ function isValidSave(obj) {
   if (!Array.isArray(run.towers) || !Array.isArray(run.enemies)) return false;
 
   const towerOk = (t) => Number.isFinite(t.tileX) && Number.isFinite(t.tileY) &&
-    inBounds({ x: t.tileX, y: t.tileY });
-  if (run.towers.some((t) => !TOWER_TYPES[t.typeName] || !towerOk(t) || t.level < 1 || t.level > MAX_LEVEL)) return false;
+    inBounds({ x: t.tileX, y: t.tileY }) &&
+    TOWER_TYPES[normalizeTypeName(t.typeName)] && t.level >= 1 && t.level <= MAX_LEVEL;
+  if (run.towers.some((t) => !towerOk(t))) return false;
   if (run.enemies.some((e) => !ENEMY_KNOWN(e) || e.routeIndex < 0 || e.routeIndex >= map.paths.length)) return false;
 
   const numbers = ['credits', 'incomeLevel', 'baseHp', 'maxBaseHp', 'enemiesSpawned', 'enemiesKilled', 'spawnTimer', 'time'];
@@ -182,7 +183,7 @@ export function restoreRun(run, state) {
   state.map = mapFromData(run.map);
 
   state.towers = run.towers.map((t) => {
-    const tw = new Tower(t.typeName, t.tileX, t.tileY);
+    const tw = new Tower(normalizeTypeName(t.typeName), t.tileX, t.tileY);
     tw.level = t.level;
     return tw;
   });
