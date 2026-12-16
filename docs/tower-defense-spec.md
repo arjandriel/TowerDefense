@@ -1,5 +1,11 @@
 # Endless Tower Defense — Game Specification
 
+> **Status: implemented.** Milestones M1–M7 are complete and this document
+> reflects the shipped build. Changes from the original design: the Field
+> tower was renamed to **Slow** (with legacy-save migration), economy logic
+> lives in `main.js`/`meta.js`/`config.js` instead of a separate `economy.js`,
+> and audio is implemented (WebAudio blips, no files).
+
 ## 1. Overview
 
 An endless tower defense game that runs in the browser using **Vanilla JavaScript + HTML5 Canvas** (no frameworks, no build step — served from a single static folder).
@@ -11,29 +17,40 @@ An endless tower defense game that runs in the browser using **Vanilla JavaScrip
 | Concern | Choice |
 |---|---|
 | Language | Vanilla JS (ES modules) |
-| Rendering | HTML5 `<canvas>`, fixed 60fps via `requestAnimationFrame` |
+| Rendering | HTML5 `<canvas>`, fixed 60 fps ticks via `requestAnimationFrame` (accumulator loop, max 5 ticks per frame, accumulated time dropped after a stall) |
 | State | Plain JS objects; save/restore to `localStorage` |
 | Serving | Any static server (e.g. `npx serve` or VS Code Live Server) |
 | Assets | Programmatic drawing (shapes/gradients), no external images |
-| Audio | Optional: WebAudio-synthesized blips for hits/shots/placements |
+| Audio | WebAudio-synthesized blips (no files): shoot / hit / kill / leak / place / sell / upgrade / repair / error / meta-buy / game-over. Rapid repeats are throttled per sound; mute toggle (`M`) persisted in `localStorage` |
+| Tooling | `tools/balance-sim.mjs` — headless balance simulation; all game modules are DOM-free and importable in Node |
 
-Suggested file layout:
+File layout (as built):
 
 ```
-tower-defense/
+TowerDefense/
   index.html
   css/style.css
   src/
-    main.js          # bootstrap, game loop
-    config.js        # all tuning constants in one place
-    map.js           # procedural map generation
-    enemy.js
-    tower.js
-    projectile.js
-    economy.js       # credits, shop, upgrades
-    save.js          # serialize/deserialize game + meta state
-    ui.js            # HUD, shop panel, menus
+    main.js          # bootstrap, game loop, input, canvas HUD strip
+    config.js        # all tuning constants in one place (+ balance provenance notes)
+    map.js           # procedural map generation + rendering
+    enemy.js         # enemy types, movement, rendering (pop-in / hit flash / frost)
+    tower.js         # tower types, upgrades, targeting, rendering (slow wave ping)
+    projectile.js    # projectiles, splash damage, expanding splash rings
+    meta.js          # permanent meta state + upgrade effects
+    save.js          # versioned save/load with validation + legacy migration
+    ui.js            # shop sidebar (DOM)
+    audio.js         # WebAudio blips + mute (Node-safe no-op outside the browser)
+    gameover.js      # game-over overlay + meta shop
+    resume.js        # "save found" continue / new-run overlay
+  tools/
+    balance-sim.mjs  # headless balance sim (two bot policies)
+  docs/
+    tower-defense-spec.md
 ```
+
+The originally proposed `economy.js` was not needed: economy logic lives in
+`main.js` (shop actions), `meta.js` (meta effects) and `config.js` (numbers).
 
 ## 3. Map & Path Generation
 
@@ -46,92 +63,116 @@ tower-defense/
 - Paths must never overlap or self-intersect outside the convergence zone.
 - Validation: re-generate (up to N attempts, base rerolled and spawn rows tried in random order each attempt) if a route is degenerate (too short), loops, violates spacing/base guarantees, or has fewer than 4 corners; keep the best attempt (most routes), fall back to a fixed serpentine (rows 1/7/13, columns 4/9/14/19/23 — 10 corners, spacing-valid by construction) if all attempts fail.
 - Every path tile is a "no-build" tile; remaining tiles are buildable.
+- Rendering: dark background; buildable tiles in a subtle **checkerboard** (two shades) so free tiles read clearly; brown path tiles; red spawn tiles; green base tile; faint 1px grid lines (every stroke site sets its own `lineWidth` — canvas context state leaks between frames otherwise).
 
 ## 4. Enemies
 
-- Spawned on an interval: **1 enemy every 2 seconds**, interval shrinks slowly with difficulty (min 0.5s).
-- Spawned on a random path, walk tile-to-tile toward the base at a speed scaled by difficulty.
-- Enemy types (unlock/weight-increase with difficulty):
-  - **Grunt** — baseline HP/speed.
-  - **Tank** — high HP, slow.
-  - **Scout** — low HP, fast.
-  - **Swarm** — tiny HP, spawns in bursts.
-- HP formula: `hp = baseHp * (1 + 0.25 * minutesAlive)^1.5` (keeps getting stronger, no cap).
-- Enemy reaches base → base loses HP equal to enemy's "damage" value; enemy is removed.
-- Killing an enemy → award credits: `credits = ceil(enemyHp / 10)`.
+- Spawned on an interval: `spawnInterval = max(0.5 s, 2 s / difficulty)`, further stretched by the meta spawn-rate upgrade (`× (1/0.95)^level`).
+- Spawned on a uniformly random path, walk tile-to-tile toward the base at `40 px/s × typeSpeedMul × difficulty × slowMul`.
+- Enemy types — per-type multipliers of the baseline (HP 20, speed 40 px/s, damage 5); unlock and gain weight as difficulty rises:
+
+  | Type | HP × | Speed × | Damage | Unlock (difficulty ≈ min alive) | Spawn weight |
+  |---|---|---|---|---|---|
+  | Grunt | 1.0 | 1.0 | 5 | always | 3 |
+  | Tank | 4.0 | 0.5 | 10 | 1.5 (≈1.25 min) | 1 |
+  | Scout | 0.5 | 2.0 | 3 | 2.0 (≈2.5 min) | 2 |
+  | Swarm | 0.25 | 1.5 | 2 | 2.5 (≈3.75 min) | 1.5 |
+
+  Type is picked weighted-random among unlocked types; **swarm arrives in bursts of 4**.
+- HP formula (computed at spawn time): `hp = 20 × typeHpMul × (1 + 0.25 × minutesAlive)^1.5` (keeps getting stronger, no cap).
+- Enemy reaches base → base loses HP equal to the enemy's damage value; enemy is removed.
+- Killing an enemy → award credits: `credits = ceil(maxHp / 10)`. Because `maxHp` includes the time scaling, kills pay out more the longer the run survives.
+- Visual feedback: pop-in over the first 150 ms after spawn; brief white hit flash (~120 ms fade) after taking damage; while a slow tower is acting on it, an **icy tint** (strength scales with the slow amount) plus a **pulsing frost ring**.
 
 ## 5. Base
 
-- Base HP: **100** at run start (increaseable via meta upgrades).
-- HP shown as a bar + number in the HUD.
-- HP 0 → run over: show game-over screen (waves survived / time alive / enemies killed), award meta-credits = `enemiesKilled / 10 + minutesAlive * 5`, then allow restart.
+- Base HP: **100** at run start (+25 per meta upgrade level, max 5 levels → 225).
+- HP shown as a bar + number at the bottom-left of the canvas; the bar shifts green → amber → red as HP drops.
+- HP 0 → run over: game-over screen shows time survived / enemies killed / enemies leaked; award meta-credits = `floor(enemiesKilled / 10 + minutesAlive × 5)`. The award is banked to the save immediately (the dead run is dropped), then the meta shop and "New run" button are shown.
 
 ## 6. Towers
 
-Purchaseable tower types (all drawn as distinct canvas shapes):
+Purchaseable tower types (drawn as distinct canvas shapes; shop order = number keys 1–4):
 
-| Tower | Cost | Behavior | Upgrade stats |
-|---|---|---|---|
-| Gun | 50 | Single-target, fast fire, low damage | damage, fire rate, range |
-| Sniper | 120 | Long range, slow fire, high damage | damage, range |
-| Splash | 100 | Area damage around hit point | damage, splash radius |
-| Field | 80 | No damage; slows enemies in radius | slow strength, radius |
+| Tower | Cost | Behavior |
+|---|---|---|
+| Gun | 50 | Single-target, fast fire, low damage |
+| Sniper | 120 | Long range, slow fire, high damage |
+| Splash | 100 | Area damage around hit point, with an expanding splash-ring visual |
+| Slow | 80 | No damage; slows enemies in radius; emits a pulsing **wave ring** (icy-blue ping expanding to its full radius, repeating) so its area of effect is visible even when the tower isn't selected |
 
-- Placement: click empty buildable tile → select tower type from shop → place. Towers can't sit on paths.
-- Selling: right-click a tower to sell for 60% of invested cost.
-- Each tower has **3 upgrade levels**; upgrade cost scales up per level; upgrades apply to the tower's stats live.
+> The Slow tower was called **Field** in early milestones. Saves written
+> before the rename are migrated on load (`normalizeTypeName()` maps
+> `field` → `slow`); the save format version was not bumped.
+
+- **Upgrade scaling** (levels 1–3), applied live: damage ×(1 + 0.25·(lvl−1)), fire rate ×(1 + 0.2·(lvl−1)), range ×(1 + 0.1·(lvl−1)), splash radius ×(1 + 0.25·(lvl−1)); slow strength drops 0.1 per level (0.5 → 0.4 → 0.3, floor 0.25), slow radius ×(1 + 0.1·(lvl−1)).
+- **Upgrade cost:** `round(cost × 0.6 × currentLevel)` (Gun: 30 cr, then 60 cr). Max level 3.
+- **Placement:** select a type (shop button or keys 1–4) → click an empty buildable tile. The placed tower is **auto-selected**, so the upgrade/sell panel and its range ring appear immediately. Towers can't sit on paths.
+- **Selling:** right-click a tower (or use the panel's Sell button) for 60% of invested cost (base cost + all upgrade costs paid so far).
+- **Targeting:** shooters pick the enemy with the highest `pathIndex` in range — i.e. the one closest to the base — and fire projectiles at 250 px/s.
 
 ## 7. Economy & Upgrades
 
 Two currencies:
 
-**Credits (per-run, earned by kills):**
-- Buy towers (cost above), upgrade towers.
-- Global upgrades (run-scoped, capped levels):
-  - Income: +credits per second (5 levels)
-  - Base repair: instantly heal base 25 HP (repeatable purchase)
-  - Sell discount / extra starting HP, etc.
+**Credits (per-run, earned by kills and income upgrades):**
+- Start with **200** credits (+100 per meta Start-credits level, stacking).
+- Buy towers (costs above), upgrade towers (3 levels each).
+- Global upgrades (run-scoped):
+  - **Income:** +0.5 credits/s per level, max 5 levels (+2.5/s); level N costs 50 × N credits.
+  - **Base repair:** +25 HP for 30 credits (repeatable; disabled at full HP).
 
 **Meta-credits (permanent, saved across runs):**
-- Spent in a "Meta Shop" on the game-over/start screen:
-  - Start credits +100 per level (5 levels)
-  - Base HP +25 per level (5 levels)
-  - Tower damage +5% per level (8 levels)
-  - Enemy spawn rate −5% per level (capped, so game never becomes trivial)
+- Earned at game over (section 5); spent in the meta shop on the game-over screen.
+- Level N of any upgrade costs 50 × N meta-credits:
+
+  | Upgrade | Effect per level | Max levels |
+  |---|---|---|
+  | Start credits | +100 starting credits | 5 |
+  | Base HP | +25 base HP | 5 |
+  | Tower damage | +5% damage (all shooters) | 8 |
+  | Enemy spawn rate | spawn interval × 1/0.95 (≈ −5% spawn rate, compounding) | 5 |
 
 ## 8. Difficulty Scaling
 
-- Difficulty is driven by **time alive**, not a wave counter: `difficulty = 1 + minutesAlive * 0.4`.
-- Scales: enemy HP, enemy speed, spawn interval, enemy-type variety.
-- Display current "difficulty" or minutes alive in the HUD so the escalation is visible.
+- Difficulty is driven by **time alive**, not a wave counter: `difficulty = 1 + minutesAlive × 0.4`.
+- Scales: enemy HP (`(1 + 0.25·min)^1.5`), enemy speed (linear in difficulty), spawn interval (`max(0.5 s, 2 s / difficulty)`), enemy-type variety (unlocks at 1.5 / 2.0 / 2.5).
+- Current difficulty, time alive, kills/leaks and income are shown in the canvas HUD strip so the escalation is visible.
+- Balance is verified headlessly with `node tools/balance-sim.mjs`: a greedy gun-spam policy survives a median of ~7 min (p10 ~4, p90 ~8.3), a human-like upgrader ~6 min; first leaks land around 3.5–5 min, driven by scout speed. Re-run the sim after any change to `config.js`.
 
 ## 9. Save / Load
 
-- Auto-save to `localStorage` every 5 seconds and on tab close (`beforeunload`):
-  - Full run state: map seed, towers, base HP, credits, difficulty, enemies in flight.
-  - Meta state: meta-credits, purchased permanent upgrades.
-- On page load: if a run save exists, offer "Continue run" or "Start new run".
-- Save format: JSON (versioned, e.g. `saveVersion: 1`, to allow future migration).
+- One versioned JSON blob under the `tower-defense-save` key (`saveVersion: 1`, plus a `savedAt` timestamp):
+  - **Meta state:** meta-credits + purchased upgrade levels.
+  - **Run state** (`null` when the run is over): map (spawns/base/paths), towers (type/tile/level), enemies in flight (type/route/position/HP), credits, income level, base HP + max, spawn/kill counters, spawn timer, time alive. Projectiles are **not** saved (transient — towers simply re-fire after a load).
+- Auto-save every 5 seconds while a run is active, and on `beforeunload` (both skipped while the game is over or the resume overlay is pending). Meta state is banked immediately at game over and after every meta purchase.
+- On page load: meta is restored first; if a run exists, a "Save found" overlay offers **Continue run** or **Start new run**. While the overlay is up the game is fully paused (no updates, no autosave).
+- Validation on load: the version must match; map invariants are re-checked (all paths end at the base, tiles in bounds, enemy routes exist, tower types known — legacy `field` names normalize to `slow`). A corrupt or invalid save is cleared and the game starts fresh. If `localStorage` is unavailable (private mode etc.), the game degrades gracefully to a no-save session.
 
 ## 10. UI
 
-- **HUD (top):** base HP bar, credits, enemies killed, time alive, difficulty.
-- **Shop panel (right or bottom):** tower buttons with cost, upgrade button when a tower is selected, global upgrades.
+- **Canvas HUD strip (top 24 px):** `mm:ss · diff ×N.NN · kills · leaks · alive · income +N/s`.
+- **Base HP bar** bottom-left of the canvas with a numeric readout; a placement hint line sits just above it.
+- **Shop sidebar (right):** credits + meta-credits; tower buttons with costs (keys 1–4); selected-tower panel (live stats, Upgrade/Sell with costs); global upgrades (Income, Repair); New map (`R`) and Sound (`M`) buttons; controls hint.
+- **Kill floaters:** "+N cr" text drifts up and fades out (~0.9 s) on every kill.
 - **Game over screen:** stats + meta-credit award + meta shop + "New run" button.
-- **Controls:** click to place/select, `Esc` to cancel placement, `R` to restart (with confirm if a run is active).
+- **Resume screen:** saved-run summary (time/kills/credits/routes) + "Continue run" / "Start new run".
+- **Controls:** `1–4` select/toggle tower type, click a free tile to place, click a tower to select it (range ring + shop panel; toggles off on second click), right-click a tower to sell, `Esc` cancels placement and selection, `M` toggles sound (persisted across sessions), `R` restarts (asks for confirmation if a run is active and older than 1 s).
 
-## 11. Milestones (build order)
+## 11. Milestones (build order) — all complete
 
-1. **M1 — Skeleton:** canvas, game loop, static hand-made map, render grid + base.
-2. **M2 — Paths & enemies:** procedural map gen, enemy spawn + walk + reach base.
-3. **M3 — Towers:** tower placement, targeting, projectiles, enemy death, credits.
-4. **M4 — Economy:** tower shop, upgrades, sell, global upgrades, base damage.
-5. **M5 — Scaling & game over:** difficulty curve, enemy variety, game-over screen, meta-credits.
-6. **M6 — Persistence:** save/load run + meta state, continue option.
-7. **M7 — Polish:** HUD, sound blips, visuals, balance tuning.
+1. **M1 — Skeleton:** ✅ canvas, game loop, map rendering, grid + base.
+2. **M2 — Paths & enemies:** ✅ procedural map gen, enemy spawn + walk + reach base.
+3. **M3 — Towers:** ✅ tower placement, targeting, projectiles, enemy death, credits.
+4. **M4 — Economy:** ✅ tower shop, upgrades, sell, global upgrades, base damage.
+5. **M5 — Scaling & game over:** ✅ difficulty curve, enemy variety, game-over screen, meta-credits.
+6. **M6 — Persistence:** ✅ save/load run + meta state, continue option.
+7. **M7 — Polish:** ✅ WebAudio blips + mute, HUD strip, kill floaters, hit flash, splash rings, balance sim tool.
 
-## 12. Open items (defaults chosen; easy to change)
+Post-M7 polish (bundled into the shipped build): Field→Slow rename with legacy-save migration, frost animation on slowed enemies, slow-tower AoE wave ping, auto-select on placement, and a canvas `lineWidth` leak fix that had been thickening grid lines, tower outlines and range circles.
+
+## 12. Notes & defaults
 
 - Grid size 24×16 @ 32px — can be resized in `config.js`.
-- Exact costs/HP numbers are starting values, tuned in M7.
+- All numbers in this spec are the **shipped defaults**, tuned and verified with `tools/balance-sim.mjs` (M7). `config.js` carries the balance-provenance notes; re-run the sim after any tuning change.
 - No multiplayer, no leaderboard, no accounts.
