@@ -1,0 +1,20 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: #10161f;
+  color: #e8eef5;
+  font-family: system-ui, sans-serif;
+  display: flex;
+  justify-content: center;
+  padding: 24px;
+}
+
+canvas#game {
+  border: 2px solid #2e3d4f;
+  border-radius: 4px;
+  image-rendering: pixelated;
+}
