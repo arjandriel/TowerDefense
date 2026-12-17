@@ -1,11 +1,11 @@
 import { CONFIG } from './config.js';
-import { TOWER_TYPES, MAX_LEVEL, Tower } from './tower.js';
+import { TOWER_TYPES, MAX_LEVEL, Tower, TOWER_ORDER } from './tower.js';
 import { meta, metaAward, isTowerUnlocked } from './meta.js';
 import { isMuted } from './audio.js';
 
-// Tower buttons in this order; number keys 1-4 map onto them (5 = Pyro once
-// unlocked with meta-credits — issue #14; the button stays hidden until then).
-const SHOP_TOWERS = ['gun', 'sniper', 'splash', 'slow', 'pyro'];
+// Tower buttons in this order; number keys map onto the visible ones (locked
+// types like Pyro stay hidden until unlocked — issue #14).
+const SHOP_TOWERS = TOWER_ORDER;
 
 /**
  * Builds and manages the shop sidebar DOM.
@@ -113,11 +113,15 @@ export function initShop(root, state, actions) {
     // Tower buttons: highlight selected; unaffordable costs turn red and the
     // button disables — EXCEPT for the currently selected type, which must
     // stay clickable so it can be clicked away again (a disabled button
-    // swallows the deselect click). Pyro only shows once its meta unlock has
-    // been purchased (issue #14).
-    const pyroUnlocked = isTowerUnlocked('pyro');
-    towerButtons.pyro.style.display = pyroUnlocked ? '' : 'none';
-    towerHint.textContent = pyroUnlocked ? 'Towers (keys 1-5)' : 'Towers (keys 1-4)';
+    // swallows the deselect click). Locked types (Pyro until its meta unlock)
+    // stay hidden; the hint tracks the visible count.
+    let visible = 0;
+    for (const name of SHOP_TOWERS) {
+      const unlocked = isTowerUnlocked(name);
+      towerButtons[name].style.display = unlocked ? '' : 'none';
+      if (unlocked) visible++;
+    }
+    towerHint.textContent = `Towers (keys 1-${visible})`;
     for (const name of SHOP_TOWERS) {
       const btn = towerButtons[name];
       const type = TOWER_TYPES[name];
@@ -195,6 +199,17 @@ export function towerStatLines(tw) {
     lines.push(`Slow: ${Math.round((1 - s.slow) * 100)}%  Radius: ${Math.round(s.radius / CONFIG.TILE_SIZE)} tiles`);
   } else if (tw.typeName === 'pyro') {
     lines.push(`Burn: ${s.dps}/s  Radius: ${Math.round(s.radius / CONFIG.TILE_SIZE)} tiles`);
+  } else if (tw.typeName === 'tesla') {
+    lines.push(`Damage: ${s.damage}  Range: ${Math.round(s.range / CONFIG.TILE_SIZE)} tiles`);
+    lines.push(`Fire rate: ${s.fireRate.toFixed(1)}/s`);
+    lines.push(`Chains: ${tw.type.chains} targets, -${Math.round((1 - tw.type.chainFalloff) * 100)}% per jump`);
+  } else if (tw.typeName === 'concussion') {
+    lines.push(`Stun: ${(tw.type.stunMs / 1000).toFixed(2)}s  Radius: ${Math.round(s.radius / CONFIG.TILE_SIZE)} tiles`);
+    lines.push(`Pulse: every ${tw.type.pulseMs / 1000}s  Knockback: 1 tile`);
+  } else if (tw.typeName === 'venom') {
+    lines.push(`Damage: ${s.damage}  Range: ${Math.round(s.range / CONFIG.TILE_SIZE)} tiles`);
+    lines.push(`Fire rate: ${s.fireRate.toFixed(1)}/s`);
+    lines.push(`Venom: ${CONFIG.VENOM_DPS}/s ×${CONFIG.VENOM_MAX_STACKS} for ${CONFIG.VENOM_DURATION_MS / 1000}s`);
   } else {
     lines.push(`Damage: ${s.damage}  Range: ${Math.round(s.range / CONFIG.TILE_SIZE)} tiles`);
     lines.push(`Fire rate: ${s.fireRate.toFixed(1)}/s`);

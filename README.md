@@ -24,7 +24,7 @@ python -m http.server 8765
 
 | Input | Action |
 |---|---|
-| `1`–`4` | Select tower type (Gun / Sniper / Splash / Slow) — `5` selects Pyro once unlocked |
+| `1`–`8` | Select tower type (Gun / Sniper / Splash / Slow / Pyro* / Tesla / Concussion / Venom — *Pyro once unlocked; keys cover the visible towers) |
 | Hover map while placing | Ghost preview of the tower + its range on the hovered tile (red when not placeable) |
 | Hover an enemy | Info tooltip: name, current/max HP, effective speed (scales with difficulty) and damage |
 | Hover a tower | Stats tooltip: name + level, damage, fire rate, range and its special (splash/slow/burn) |
@@ -44,8 +44,11 @@ python -m http.server 8765
 | Splash | 100 | 12 | 1/s | ~3.5 tiles | Purple orb, 50px splash radius on impact |
 | Slow | 80 | — | — | ~2.5 tiles | Slows enemies 50% in an aura (pulsing wave ring) |
 | Pyro | 150 | 12/s burn | — | ~2.2 tiles | Burns **every** enemy in an aura (burning enemies glow orange with a flickering flame ring + rising embers); unlocked with meta-credits |
+| Tesla | 150 | 12 | 1/s | ~3 tiles | Lightning **chains to 3 targets**, −30% damage per jump; jagged arcs between enemies |
+| Concussion | 175 | — | pulse /3s | ~2.5 tiles | Shockwave **stuns 0.75s + knocks back 1 tile** (no damage); only pulses when enemies are in range |
+| Venom | 140 | 4 | 0.8/s | ~3.5 tiles | Blobs stack poison: up to **5 stacks × 4 dps for 3s** (refreshes on hit) — melts tanks, keeps ticking after they leave range |
 
-Towers upgrade to level 3: each level adds +25% damage, +20% fire rate and +10% range (splash radius +25%, slow aura strengthens). Bullet size grows with the firing tower's level. Each type has its own silhouette — Gun: square turret, Sniper: diamond, Splash: hexagon, Slow: circular pad, Pyro: triangle — and shooter barrels rotate to track their current target. While a type is selected for placement, the shop sidebar shows its cost and stats before you build.
+Towers upgrade to level 3: each level adds +25% damage, +20% fire rate and +10% range (splash radius +25%, slow aura strengthens). Bullet size grows with the firing tower's level. Each type has its own silhouette — Gun: square turret, Sniper: diamond, Splash: hexagon, Slow: circular pad, Pyro: triangle, Tesla: pentagon, Concussion: star, Venom: droplet — and shooter barrels rotate to track their current target. While a type is selected for placement, the shop sidebar shows its cost and stats before you build.
 
 ## Enemies
 

@@ -60,6 +60,19 @@ export class Enemy {
     this.slowMul = 1; // reset to 1 each tick; slow towers lower it
     this.flash = 0;   // 1 right after taking damage, decays to 0 (hit flash)
     this.burn = 0;    // 0..1 — set by Pyro towers while burning; lingers/decays after (issue: burn effect)
+    // Concussion status: stun timer (ms) + knockback slide (px along the
+    // reverse heading). dirX/dirY track the walking heading so a shockwave
+    // knows which way to push.
+    this.stun = 0;
+    this.knockPx = 0;
+    this.knockVx = 0;
+    this.knockVy = 0;
+    this.dirX = 1;
+    this.dirY = 0;
+    // Venom status (Venom tower): stacks + remaining timer; each stack ticks
+    // VENOM_DPS while the timer runs.
+    this.venomStacks = 0;
+    this.venomTime = 0;
     this.age = 0;     // ms alive; drives the spawn pop-in animation
   }
 
@@ -86,9 +99,33 @@ export class Enemy {
     // Burn lingers ~450ms after leaving a Pyro aura (refreshed to 1 each tick
     // while inside it), so enemies keep glowing briefly once out of range.
     this.burn = Math.max(0, this.burn - dtMs / 450);
+    // Venom stacks tick: every stack damages per second while the timer runs
+    if (this.venomTime > 0) {
+      this.venomTime -= dtMs;
+      this.hp -= this.venomStacks * CONFIG.VENOM_DPS * (dtMs / 1000);
+      if (this.venomTime <= 0) {
+        this.venomTime = 0;
+        this.venomStacks = 0;
+      }
+    }
     if (this.pathIndex >= this.path.length) {
       this.reachedBase = true;
       return true;
+    }
+
+    // Concussion knockback: slide backwards along the walked heading,
+    // interrupting normal movement (the slide outruns the stun timer).
+    if (this.knockPx > 0) {
+      const kstep = Math.min(this.knockPx, CONFIG.KNOCK_SPEED * (dtMs / 1000));
+      this.x += this.knockVx * kstep;
+      this.y += this.knockVy * kstep;
+      this.knockPx -= kstep;
+      return false;
+    }
+    // Stunned: hold position — no forward movement while the timer runs
+    if (this.stun > 0) {
+      this.stun -= dtMs;
+      return false;
     }
 
     const T = CONFIG.TILE_SIZE;
@@ -98,6 +135,12 @@ export class Enemy {
 
     const dist = Math.hypot(tx - this.x, ty - this.y);
     const step = CONFIG.ENEMY_SPEED * this.type.speedMul * difficulty * this.slowMul * (dtMs / 1000);
+
+    // Track the walking heading so a concussion shockwave knows which way to push
+    if (dist > 0) {
+      this.dirX = (tx - this.x) / dist;
+      this.dirY = (ty - this.y) / dist;
+    }
 
     if (step >= dist) {
       // Snap to target and advance
@@ -186,6 +229,28 @@ export class Enemy {
       ctx.stroke();
     }
 
+    // Venom (Venom tower): green tint strengthening with the stack count,
+    // plus small bubbles rising off the body.
+    if (this.venomStacks > 0) {
+      const strength = Math.min(1, 0.35 + this.venomStacks / CONFIG.VENOM_MAX_STACKS);
+      ctx.fillStyle = `rgba(122, 216, 74, ${0.35 * strength})`;
+      bodyPath();
+      ctx.fill();
+      const vt = performance.now();
+      const bubbles = Math.min(3, this.venomStacks);
+      for (let i = 0; i < bubbles; i++) {
+        const phase = (vt / 1100 + i / 3) % 1;
+        const bx = this.x + Math.sin(vt / 350 + i * 2.1) * 5;
+        const by = this.y - r - 1 - phase * 10;
+        ctx.globalAlpha = 0.85 * (1 - phase);
+        ctx.fillStyle = '#a4e878';
+        ctx.beginPath();
+        ctx.arc(bx, by, 1.6 * (1 - phase) + 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1; // don't leak alpha into later draws
+    }
+
     // Burn effect (Pyro tower): mirrors the slow tower's icy treatment with
     // fire — warm tint, flickering flame ring and a few rising embers.
     // Strength follows this.burn (1 inside the aura, decaying after leaving).
@@ -214,6 +279,20 @@ export class Enemy {
         ctx.fill();
       }
       ctx.globalAlpha = 1; // don't leak alpha into later draws
+    }
+
+    // Stunned (Concussion tower): three dizzy stars circling above the head
+    if (this.stun > 0) {
+      const st = performance.now();
+      ctx.fillStyle = '#ffe08a';
+      for (let i = 0; i < 3; i++) {
+        const a = st / 220 + (i * Math.PI * 2) / 3;
+        const sx = this.x + Math.cos(a) * 7;
+        const sy = this.y - r - 7 + Math.sin(a) * 2.5;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // Hit flash: brief white overlay clipped to the body shape

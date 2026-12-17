@@ -64,6 +64,13 @@ export const CONFIG = {
   ENEMY_SPEED: 40,         // px/sec at difficulty 1
   ENEMY_HP: 20,            // baseline HP at difficulty 1
 
+  // Venom status (Venom tower): projectile poison stacking up to a cap;
+  // every stack damages per second and the timer refreshes on each hit.
+  VENOM_DPS: 4,            // damage per second PER STACK at full strength
+  VENOM_DURATION_MS: 3000, // stack timer; refreshed by every venom hit
+  VENOM_MAX_STACKS: 5,
+  KNOCK_SPEED: 160,        // px/sec knockback slide (Concussion tower)
+
   // Difficulty (M5 hook: difficulty = 1 + minutesAlive * 0.4)
   DIFFICULTY_PER_MINUTE: 0.4,
 

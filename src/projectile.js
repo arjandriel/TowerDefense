@@ -14,16 +14,19 @@
  * the sniper a long thin blue streak, the splash a glowing purple orb.
  * Bullets also grow with the firing tower's upgrade level.
  */
+import { CONFIG } from './config.js';
 import { play } from './audio.js';
 
-// Transient visual effects (splash rings), module-scoped so they don't need
-// to be saved with the game. DECAY is in ticks (1 tick = 1/60 s).
+// Transient visual effects (splash rings, tesla arcs), module-scoped so they
+// don't need to be saved with the game. DECAY is in ticks (1 tick = 1/60 s).
 const effects = [];
 const RING_TICKS = 21; // ring lives ~0.35s
+const ARC_TICKS = 8;   // tesla arc lives ~0.13s
 
 export function updateProjectiles(projectiles, enemies) {
   const hits = []; // enemies damaged this tick
   const splashHits = []; // {point, radius} area impacts
+  const spawned = []; // chained bolts born this tick (tesla)
 
   const remaining = [];
   for (const p of projectiles) {
@@ -41,6 +44,43 @@ export function updateProjectiles(projectiles, enemies) {
         splashHits.push({ x: p.target.x, y: p.target.y, radius: p.splashRadius, damage: p.damage });
       } else {
         hits.push({ enemy: p.target, damage: p.damage });
+      }
+      if (p.kind === 'venom') {
+        // Poison stacks (damage-per-second ticks live in enemy.js)
+        p.target.venomStacks = Math.min(CONFIG.VENOM_MAX_STACKS, (p.target.venomStacks || 0) + 1);
+        p.target.venomTime = CONFIG.VENOM_DURATION_MS;
+      }
+      if (p.kind === 'tesla' && (p.chains || 0) > 0) {
+        // Chain the bolt to the nearest not-already-zapped enemy within
+        // chainRadius, with per-jump damage falloff.
+        const zap = new Set(p.hit || []);
+        zap.add(p.target);
+        let next = null;
+        let bestD = p.chainRadius || 90;
+        for (const e of enemies) {
+          if (e.hp <= 0 || e.reachedBase || zap.has(e)) continue;
+          const d = Math.hypot(e.x - p.target.x, e.y - p.target.y);
+          if (d <= bestD) {
+            bestD = d;
+            next = e;
+          }
+        }
+        if (next) {
+          effects.push({ arc: { x0: p.target.x, y0: p.target.y, x1: next.x, y1: next.y }, age: 0 });
+          spawned.push({
+            x: p.target.x,
+            y: p.target.y,
+            target: next,
+            damage: Math.max(1, Math.round(p.damage * (p.chainFalloff || 0.7))),
+            speed: 400, // px/sec — bolts fly faster than shots
+            kind: 'tesla',
+            chains: p.chains - 1,
+            hit: [...(p.hit || []), p.target],
+            chainRadius: p.chainRadius,
+            chainFalloff: p.chainFalloff,
+            level: p.level,
+          });
+        }
       }
       continue; // projectile consumed
     }
@@ -70,13 +110,14 @@ export function updateProjectiles(projectiles, enemies) {
   }
   if (impacted > 0) play('hit'); // throttled inside audio.js
 
-  // Age splash rings; drop finished ones
+  // Age effects (splash rings, tesla arcs); drop finished ones
   for (const e of effects) e.age++;
   for (let i = effects.length - 1; i >= 0; i--) {
-    if (effects[i].age >= RING_TICKS) effects.splice(i, 1);
+    const life = effects[i].arc ? ARC_TICKS : RING_TICKS;
+    if (effects[i].age >= life) effects.splice(i, 1);
   }
 
-  return remaining;
+  return remaining.concat(spawned);
 }
 
 export function drawProjectiles(ctx, projectiles) {
@@ -120,6 +161,28 @@ export function drawProjectiles(ctx, projectiles) {
       ctx.beginPath();
       ctx.arc(p.x, p.y, 4 * s, 0, Math.PI * 2);
       ctx.fill();
+    } else if (p.kind === 'tesla') {
+      // Pale-blue spark with a fast shimmer — the bolt before it arcs
+      const pulse = 0.7 + 0.3 * Math.sin(now / 90);
+      ctx.fillStyle = `rgba(207, 232, 255, ${0.35 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 6 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#eaf6fd';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2.5 * s, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.kind === 'venom') {
+      // Wobbling green blob with a soft glow
+      const wob = 1 + 0.15 * Math.sin(now / 120);
+      ctx.fillStyle = 'rgba(122, 216, 74, 0.3)';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 6.5 * s * wob, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#7ad84a';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 3.5 * s, 0, Math.PI * 2);
+      ctx.fill();
     } else {
       // Gun: fast amber tracer with a short fading trail
       const len = 10 * s;
@@ -139,8 +202,32 @@ export function drawProjectiles(ctx, projectiles) {
     }
   }
 
-  // Splash rings: expand outward while fading
+  // Splash rings: expand outward while fading. Tesla arcs: jagged, flickering
+  // lightning between the chained enemies.
   for (const e of effects) {
+    if (e.arc) {
+      const t = e.age / ARC_TICKS;
+      const { x0, y0, x1, y1 } = e.arc;
+      const nx = -(y1 - y0);
+      const ny = x1 - x0;
+      const nl = Math.hypot(nx, ny) || 1;
+      ctx.strokeStyle = `rgba(207, 232, 255, ${0.9 * (1 - t)})`;
+      ctx.lineWidth = 1.5; // explicit: canvas state leaks between frames
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      const segs = 7;
+      for (let i = 1; i < segs; i++) {
+        const f = i / segs;
+        const jitter = Math.sin(e.age * 1.7 + i * 2.9) * 5 * Math.sin(f * Math.PI);
+        ctx.lineTo(
+          x0 + (x1 - x0) * f + (nx / nl) * jitter,
+          y0 + (y1 - y0) * f + (ny / nl) * jitter,
+        );
+      }
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+      continue;
+    }
     const t = e.age / RING_TICKS;
     const r = e.radius * (0.35 + 0.65 * t);
     ctx.strokeStyle = `rgba(140, 200, 255, ${0.7 * (1 - t)})`;

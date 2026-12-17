@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { play } from './audio.js';
-import { masteryMul } from './meta.js';
+import { masteryMul, isTowerUnlocked } from './meta.js';
 
 /**
  * Tower types (spec section 6). Ranges are in pixels; 1 tile = 32px.
@@ -11,9 +11,23 @@ export const TOWER_TYPES = {
   sniper: { name: 'Sniper', cost: 120, damage: 30, fireRate: 0.5, range: 220, color: '#4aa6d8' },
   splash: { name: 'Splash', cost: 100, damage: 12, fireRate: 1,   range: 110, splashRadius: 50, color: '#8f4a9e' },
   slow:   { name: 'Slow',   cost: 80,  slow: 0.5,  radius: 80,    color: '#5fd068' },
-  // Issue #14: aura burner, unlocked once via the "Pyro tower" meta upgrade
+  // Pyro: aura burner, unlocked once via the "Pyro tower" meta upgrade
   pyro:   { name: 'Pyro',   cost: 150, dps: 12,    radius: 70,    color: '#e0763a' },
+  // Tesla: chains lightning between up to `chains` targets with per-jump falloff
+  tesla:      { name: 'Tesla',      cost: 150, damage: 12, fireRate: 1,   range: 100, chains: 3, chainFalloff: 0.7, chainRadius: 90, color: '#cfe8ff' },
+  // Concussion: periodic shockwave — stun + knockback, no damage
+  concussion: { name: 'Concussion', cost: 175, radius: 80, pulseMs: 3000, stunMs: 750, knockPx: 32, color: '#b8ccd8' },
+  // Venom: blobs apply stacking poison (see CONFIG.VENOM_*)
+  venom:      { name: 'Venom',      cost: 140, damage: 4,  fireRate: 0.8, range: 110, color: '#7ad84a' },
 };
+
+/** Shop / number-key order; locked types are filtered out by availableTowers(). */
+export const TOWER_ORDER = ['gun', 'sniper', 'splash', 'slow', 'pyro', 'tesla', 'concussion', 'venom'];
+
+/** Tower types currently available (meta unlocks respected). */
+export function availableTowers() {
+  return TOWER_ORDER.filter((name) => isTowerUnlocked(name));
+}
 
 export const MAX_LEVEL = 3;
 
@@ -42,6 +56,22 @@ function polyPath(ctx, cx, cy, r, sides, rot = 0) {
 }
 
 /**
+ * Trace a star (alternating outer/inner radii) — the concussion tower body.
+ */
+function starPath(ctx, cx, cy, outer, inner, points, rot = 0) {
+  ctx.beginPath();
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 === 0 ? outer : inner;
+    const a = rot + (i * Math.PI) / points;
+    const px = cx + Math.cos(a) * r;
+    const py = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
+/**
  * A placed tower. Shooters pick the enemy closest to the base (highest
  * pathIndex) within range and fire projectiles at it. Slow towers apply
  * a slow multiplier to every enemy inside their radius.
@@ -56,8 +86,9 @@ export class Tower {
     this.x = tileX * T + T / 2;
     this.y = tileY * T + T / 2;
     this.level = 1;
-    this.cooldown = 0; // ms until the next shot (shooters only)
+    this.cooldown = 0; // ms until the next shot (shooters) / pulse (concussion)
     this.aim = -Math.PI / 2; // barrel angle (radians); visual only, points up by default
+    this.pulseAt = 0;   // timestamp of the concussion shockwave (drives its visual)
   }
 
   /**
@@ -133,6 +164,35 @@ export class Tower {
       return;
     }
 
+    // Concussion: every pulseMs, a shockwave stuns and knocks back every
+    // enemy in radius (no damage). The pulse only fires when something is
+    // actually in range, so the tower visibly "reacts" instead of pulsing
+    // at empty air.
+    if (this.typeName === 'concussion') {
+      this.cooldown -= dtMs;
+      if (this.cooldown <= 0) {
+        let hitAny = false;
+        for (const enemy of enemies) {
+          const d = Math.hypot(enemy.x - this.x, enemy.y - this.y);
+          if (d > stats.radius) continue;
+          enemy.stun = Math.max(enemy.stun, this.type.stunMs);
+          // Knock back along the enemy's current heading (enemy.js tracks it)
+          const len = Math.hypot(enemy.dirX, enemy.dirY);
+          if (len > 0) {
+            enemy.knockVx = -enemy.dirX / len;
+            enemy.knockVy = -enemy.dirY / len;
+            enemy.knockPx = Math.max(enemy.knockPx, this.type.knockPx);
+          }
+          hitAny = true;
+        }
+        if (hitAny) {
+          this.cooldown = this.type.pulseMs;
+          this.pulseAt = performance.now(); // drives the shockwave visual
+        }
+      }
+      return;
+    }
+
     // Shooter: cooldown, then fire at the enemy closest to the base in range
     this.cooldown -= dtMs;
     if (this.cooldown > 0) return;
@@ -160,6 +220,12 @@ export class Tower {
       speed: 250, // px/sec
       kind: this.typeName, // projectile visual, drawn per-type in projectile.js
       level: this.level,   // bullet size scales with it (projectile.js)
+      // Tesla chaining (projectile.js): jumps left after this hit + enemies
+      // already zapped, so no enemy is hit twice per bolt.
+      chains: this.type.chains ? this.type.chains - 1 : 0,
+      hit: [],
+      chainRadius: this.type.chainRadius,
+      chainFalloff: this.type.chainFalloff,
     });
     play('shoot'); // throttled inside audio.js
     this.cooldown = 1000 / stats.fireRate;
@@ -184,11 +250,14 @@ export class Tower {
     ctx.fillStyle = this.type.color;
 
     // Barrel (shooters only): drawn first so the base shape overlaps its root
-    if (this.typeName === 'gun' || this.typeName === 'sniper' || this.typeName === 'splash') {
+    if (this.typeName === 'gun' || this.typeName === 'sniper' || this.typeName === 'splash' ||
+        this.typeName === 'tesla' || this.typeName === 'venom') {
       const barrel = {
         gun:    { len: 15, wid: 5 },
         sniper: { len: 16, wid: 3 },
         splash: { len: 13, wid: 7 },
+        tesla:  { len: 13, wid: 4 },
+        venom:  { len: 10, wid: 5 },
       }[this.typeName];
       ctx.save();
       ctx.translate(cx, cy);
@@ -230,6 +299,39 @@ export class Tower {
       ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+    } else if (this.typeName === 'tesla') {
+      polyPath(ctx, cx, cy, 11, 5, -Math.PI / 2); // pentagon, tip up
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#eaf6fd'; // bright core
+      ctx.beginPath();
+      ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (this.typeName === 'concussion') {
+      starPath(ctx, cx, cy, 12, 5.5, 5, -Math.PI / 2); // five-point star = burst
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f2f7fa'; // hub
+      ctx.beginPath();
+      ctx.arc(cx, cy, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (this.typeName === 'venom') {
+      // Droplet: tip up, round bottom (arc shoulders match the lineTo point)
+      const a0 = -0.27;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 11);
+      ctx.lineTo(cx + 8 * Math.cos(a0), cy + 1 + 8 * Math.sin(a0));
+      ctx.arc(cx, cy + 1, 8, a0, Math.PI - a0, false);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#d2f5b8'; // bright core
+      ctx.beginPath();
+      ctx.arc(cx, cy + 1.5, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     } else {
       // slow: circle + inner core
       ctx.beginPath();
@@ -266,12 +368,27 @@ export class Tower {
       ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
       ctx.stroke();
     }
+    // Concussion: one expanding shockwave per pulse (event-driven, not a loop)
+    if (this.typeName === 'concussion' && this.pulseAt) {
+      const LIFE = 450; // ms
+      const age = performance.now() - this.pulseAt;
+      if (age < LIFE) {
+        const t = age / LIFE;
+        const radius = this.effectiveStats().radius;
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = `rgba(222, 236, 245, ${0.75 * (1 - t)})`;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 10 + (radius - 10) * t, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
   }
 
   /** Draw the tower's range as a translucent circle. */
   drawRange(ctx) {
     const stats = this.effectiveStats();
-    const r = (this.typeName === 'slow' || this.typeName === 'pyro') ? stats.radius : stats.range;
+    const aura = this.typeName === 'slow' || this.typeName === 'pyro' || this.typeName === 'concussion';
+    const r = aura ? stats.radius : stats.range;
     ctx.lineWidth = 1; // don't inherit a leaked width from splash/frost rings
     ctx.strokeStyle = 'rgba(232, 238, 245, 0.35)';
     ctx.beginPath();
