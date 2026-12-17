@@ -88,7 +88,7 @@ The originally proposed `economy.js` was not needed: economy logic lives in
 
 - Base HP: **100** at run start (+25 per meta upgrade level, max 5 levels → 225).
 - HP shown as a bar + number at the bottom-left of the canvas; the bar shifts green → amber → red as HP drops.
-- HP 0 → run over: game-over screen shows time survived / enemies killed / enemies leaked; award meta-credits = `floor(enemiesKilled / 10 + minutesAlive × 5)`. The award is banked to the save immediately (the dead run is dropped), then the meta shop and "New run" button are shown.
+- HP 0 → run over: game-over screen shows time survived / enemies killed / enemies leaked; award meta-credits = `floor(enemiesKilled / 10 + difficultyMinutes × 3)`, where `difficultyMinutes = M + 0.2·M²` is the time-integral of difficulty (`M` = minutes alive) — time is weighted by difficulty, so surviving hard minutes pays more than easy ones (issue #3). The award is banked to the save immediately (the dead run is dropped), then the meta shop and "New run" button are shown.
 
 ## 6. Towers
 
@@ -125,7 +125,7 @@ Two currencies:
 
 **Meta-credits (permanent, saved across runs):**
 - Earned at game over (section 5); spent in the meta shop on the game-over screen.
-- While a run is active, the shop sidebar shows a live projection of the award — `floor(kills / 10 + minutesAlive × 5)` — as "This run: +N meta-credits earned".
+- While a run is active, the shop sidebar shows a live projection of the award — `floor(kills / 10 + (M + 0.2·M²) × 3)` with `M` = minutes alive (section 5) — as "This run: +N meta-credits earned".
 - Level N of any upgrade costs 50 × N meta-credits:
 
   | Upgrade | Effect per level | Max levels |

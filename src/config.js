@@ -71,8 +71,9 @@ export const CONFIG = {
   SWARM_BURST_SIZE: 4,          // swarms spawn in bursts of N
 
   // Meta upgrades (spec section 7) — permanent, saved in M6
-  META_CREDIT_KILL_DIV: 10,     // game-over award = kills/DIV + minutes*PER_MINUTE
-  META_CREDIT_PER_MINUTE: 5,
+  META_CREDIT_KILL_DIV: 10,     // game-over award = kills/DIV + difficultyMinutes*PER_MINUTE
+  META_CREDIT_PER_MINUTE: 3,    // per "difficulty-minute" (issue #3: time is weighted by
+                                // difficulty, so this replaced the old flat 5/min rate)
   META_UPGRADES: {
     startCredits: { name: 'Start credits', maxLevel: 5, costBase: 50, perLevel: 100, unit: 'cr' },
     baseHp:       { name: 'Base HP',       maxLevel: 5, costBase: 50, perLevel: 25,  unit: 'hp' },

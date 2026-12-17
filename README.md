@@ -54,7 +54,7 @@ Difficulty = `1 + minutesAlive × 0.4`, and it scales enemy HP (`(1 + 0.25·min)
 
 - **Kills** earn credits (shown as floating "+N cr" texts). Rewards grow *sub-linearly* with time-scaled enemy HP (`ceil(baseHp / 10 × (maxHp/baseHp)^0.5)`), so late-run income falls behind difficulty instead of snowballing it.
 - **Global upgrades** (per run): Income (+0.5 cr/s per level, max 5, level N costs 50×N) and Base repair (+25 HP for 30 credits).
-- **Meta-credits** are awarded at game over: `floor(kills / 10 + minutesAlive × 5)`. The shop sidebar shows a live projection of what the current run is worth so far.
+- **Meta-credits** are awarded at game over: `floor(kills / 10 + (M + 0.2·M²) × 3)` with `M` = minutes alive. The time part is **difficulty-weighted** (difficulty = 1 + 0.4·M), so minutes survived at high difficulty pay more — long, hard runs are rewarded disproportionately. The shop sidebar shows a live projection of what the current run is worth so far.
 - **Meta upgrades** (permanent, cost 50×N meta-credits per level):
 
 | Upgrade | Effect per level | Max |
