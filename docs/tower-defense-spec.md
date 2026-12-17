@@ -64,7 +64,7 @@ The originally proposed `economy.js` was not needed: economy logic lives in
 - Paths must never overlap or self-intersect outside the convergence zone.
 - Validation: re-generate (up to N attempts, base rerolled and spawns resampled each attempt) if a route is degenerate (too short), loops, violates spacing/base guarantees, or has fewer than 4 corners; keep the best attempt (most routes); fall back to a fixed horizontal serpentine (rows 1/7/13, columns 4/9/14/19/23 — 10 corners, spacing-valid by construction) if all attempts fail. `node tools/map-check.mjs` verifies all of these invariants over hundreds of generated maps.
 - Every path tile is a "no-build" tile; remaining tiles are buildable.
-- Rendering: dark background; buildable tiles in a subtle **checkerboard** (two shades) so free tiles read clearly; brown path tiles; red spawn tiles; base tile that shifts **green → amber → red** with the base's remaining HP (issue #31); faint 1px grid lines (every stroke site sets its own `lineWidth` — canvas context state leaks between frames otherwise).
+- Rendering: dark background; buildable tiles in a subtle **checkerboard** (two shades) so free tiles read clearly; brown path tiles; red spawn tiles; the base is drawn as a **shaped keep** — a flat-top octagon with an inner ring (issue #36) — whose fill shifts **green → amber → red** with the base's remaining HP (issue #31); faint 1px grid lines (every stroke site sets its own `lineWidth` — canvas context state leaks between frames otherwise).
 
 ## 4. Enemies
 
@@ -88,7 +88,7 @@ The originally proposed `economy.js` was not needed: economy logic lives in
 ## 5. Base
 
 - Base HP: **100** at run start (+25 per meta upgrade level, max 5 levels → 225).
-- HP shown as a bar + number at the bottom-left of the canvas; the bar shifts green → amber → red as HP drops — and the base tile on the map itself shifts color the same way (issue #31).
+- HP shown as a bar + number at the bottom-left of the canvas; the bar shifts green → amber → red as HP drops — and the base tile on the map, an octagon "keep" (issue #36), shifts color the same way (issue #31).
 - HP 0 → run over: game-over screen shows time survived / enemies killed / enemies leaked; award gems = `floor(enemiesKilled / 10 + difficultyMinutes × 3)`, where `difficultyMinutes = M + 0.2·M²` is the time-integral of difficulty (`M` = minutes alive) — time is weighted by difficulty, so surviving hard minutes pays more than easy ones (issue #3). Personal bests (longest run, most kills) are updated at game over and the screen shows **NEW RECORD** (green) or the current best run (issue #13). The award is banked to the save immediately (the dead run is dropped), then the gem shop and "New run" button are shown.
 
 ## 6. Towers
