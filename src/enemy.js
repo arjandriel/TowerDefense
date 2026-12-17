@@ -41,6 +41,7 @@ export class Enemy {
     this.reachedBase = false;
     this.slowMul = 1; // reset to 1 each tick; slow towers lower it
     this.flash = 0;   // 1 right after taking damage, decays to 0 (hit flash)
+    this.burn = 0;    // 0..1 — set by Pyro towers while burning; lingers/decays after (issue: burn effect)
     this.age = 0;     // ms alive; drives the spawn pop-in animation
   }
 
@@ -64,6 +65,9 @@ export class Enemy {
   update(dtMs, difficulty) {
     this.age += dtMs;
     this.flash = Math.max(0, this.flash - dtMs / 120); // flash fades over ~120ms
+    // Burn lingers ~450ms after leaving a Pyro aura (refreshed to 1 each tick
+    // while inside it), so enemies keep glowing briefly once out of range.
+    this.burn = Math.max(0, this.burn - dtMs / 450);
     if (this.pathIndex >= this.path.length) {
       this.reachedBase = true;
       return true;
@@ -103,7 +107,9 @@ export class Enemy {
   }
 
   /** Draw the enemy: colored dot + HP bar, pop-in on spawn, white hit flash,
-   *  icy tint + pulsing frost ring while a slow tower is acting on it. */
+   *  icy tint + pulsing frost ring while a slow tower is acting on it, and a
+   *  warm tint + flickering flame ring + rising embers while a Pyro tower is
+   *  burning it. */
   draw(ctx) {
     const { COLORS: C } = CONFIG;
     const color = C.enemy[this.typeName] || '#cccccc';
@@ -123,12 +129,46 @@ export class Enemy {
       ctx.beginPath();
       ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
       ctx.fill();
+      // While burning too, push the frost ring outward: the flame ring owns
+      // the base radius band, so this keeps both status effects visible.
+      const ringOffset = this.burn > 0 ? 5 : 0;
       const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 400); // gentle pulse, period ≈ 2.5s (2π × 400ms)
       ctx.strokeStyle = `rgba(160, 220, 255, ${0.35 + 0.4 * pulse})`;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(this.x, this.y, r + 3 + 2 * pulse, 0, Math.PI * 2);
+      ctx.arc(this.x, this.y, r + 3 + ringOffset + 2 * pulse, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    // Burn effect (Pyro tower): mirrors the slow tower's icy treatment with
+    // fire — warm tint, flickering flame ring and a few rising embers.
+    // Strength follows this.burn (1 inside the aura, decaying after leaving).
+    if (this.burn > 0) {
+      const s = this.burn;
+      const t = performance.now();
+      // Irregular flicker in ~[0,1] from two detuned sine waves
+      const flick = 0.5 + 0.3 * Math.sin(t / 80) + 0.2 * Math.sin(t / 53 + 2.1);
+      ctx.fillStyle = `rgba(224, 118, 58, ${0.45 * s})`;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(255, 170, 80, ${(0.35 + 0.4 * flick) * s})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, r + 3 + 2 * flick, 0, Math.PI * 2);
+      ctx.stroke();
+      // Embers: rise, wobble sideways, shrink and fade over ~0.9s
+      for (let i = 0; i < 3; i++) {
+        const phase = (t / 900 + i / 3) % 1;
+        const ex = this.x + Math.sin(t / 300 + i * 2.4) * 4;
+        const ey = this.y - r - 2 - phase * 12;
+        ctx.globalAlpha = s * (1 - phase);
+        ctx.fillStyle = `rgba(255, 200, 100, 0.9)`;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 1.4 * (1 - phase) + 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1; // don't leak alpha into later draws
     }
 
     // Hit flash: brief white overlay right after taking damage

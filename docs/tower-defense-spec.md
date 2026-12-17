@@ -82,7 +82,7 @@ The originally proposed `economy.js` was not needed: economy logic lives in
 - HP formula (computed at spawn time): `hp = 20 × typeHpMul × (1 + 0.25 × minutesAlive)^1.5` (keeps getting stronger, no cap).
 - Enemy reaches base → base loses HP equal to the enemy's damage value; enemy is removed.
 - Killing an enemy → award credits: `credits = ceil(baseHp / 10 × (maxHp / baseHp)^0.5)` where `baseHp = 20 × typeHpMul`. The growth exponent (0.5) is **sub-linear** in the time-scaled HP curve, so kills pay out more over time but income falls behind difficulty instead of snowballing it (issue #1; exponent 1.0 would restore the old `ceil(maxHp / 10)` behaviour).
-- Visual feedback: pop-in over the first 150 ms after spawn; brief white hit flash (~120 ms fade) after taking damage; while a slow tower is acting on it, an **icy tint** (strength scales with the slow amount) plus a **pulsing frost ring**.
+- Visual feedback: pop-in over the first 150 ms after spawn; brief white hit flash (~120 ms fade) after taking damage; while a slow tower is acting on it, an **icy tint** (strength scales with the slow amount) plus a **pulsing frost ring**; while a Pyro tower is burning it, a **warm orange tint**, a **flickering flame ring** and **rising embers** — the glow lingers ~0.45 s after the enemy leaves the aura.
 
 ## 5. Base
 
@@ -100,7 +100,7 @@ Purchaseable tower types (drawn as distinct canvas shapes; shop order = number k
 | Sniper | 120 | Long range, slow fire, high damage |
 | Splash | 100 | Area damage around hit point, with an expanding splash-ring visual |
 | Slow | 80 | No damage; slows enemies in radius; emits a pulsing **wave ring** (icy-blue ping expanding to its full radius, repeating) so its area of effect is visible even when the tower isn't selected |
-| Pyro | 150 | Burn aura (issue #14): continuous 12 dps to **every** enemy in radius, no projectiles; hot-orange pulse ring shows the aura; unlocked once via the "Pyro tower" meta upgrade (250 mc) |
+| Pyro | 150 | Burn aura (issue #14): continuous 12 dps to **every** enemy in radius, no projectiles; hot-orange pulse ring shows the aura, and burning enemies get the flame treatment (tint + flickering ring + embers, see section 4); unlocked once via the "Pyro tower" meta upgrade (250 mc) |
 
 > The Slow tower was called **Field** in early milestones. Saves written
 > before the rename are migrated on load (`normalizeTypeName()` maps
