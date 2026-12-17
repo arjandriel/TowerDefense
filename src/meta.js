@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 
 /**
- * Permanent meta state (spec section 7): meta-credits earned at game over,
+ * Permanent meta state (spec section 7): gems earned at game over,
  * spent on upgrades that persist across runs. Persisted to localStorage
  * via save.js (saved at game over, on meta purchases, and by autosave).
  */

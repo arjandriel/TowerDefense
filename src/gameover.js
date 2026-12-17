@@ -3,8 +3,8 @@ import { meta, metaCost, buyMeta } from './meta.js';
 import { play } from './audio.js';
 
 /**
- * Game-over overlay (spec sections 5 & 10): shows run stats, the meta-credit
- * award, the meta shop (permanent upgrades bought with meta-credits), and a
+ * Game-over overlay (spec sections 5 & 10): shows run stats, the gem
+ * award, the gem shop (permanent upgrades bought with gems), and a
  * "New run" button. Built once; show()/hide() toggle it.
  *
  * @param {HTMLElement} root     container div (#gameover)
@@ -27,8 +27,8 @@ export function initGameOver(root, actions) {
   const award = el('div', 'award');
   panel.appendChild(award);
 
-  // --- Meta shop ------------------------------------------------------------
-  const shopHeader = el('div', 'hint', 'Meta shop (permanent upgrades)');
+  // --- Gem shop ------------------------------------------------------------
+  const shopHeader = el('div', 'hint', 'Gem shop (permanent upgrades)');
   panel.appendChild(shopHeader);
   const metaBalance = el('div', 'credits');
   panel.appendChild(metaBalance);
@@ -77,7 +77,7 @@ export function initGameOver(root, actions) {
 
   /** Sync stats/shop labels from live state. */
   function refresh() {
-    metaBalance.textContent = `Meta-credits: ${meta.credits}`;
+    metaBalance.textContent = `Gems: ${meta.credits}`;
     for (const key of Object.keys(metaButtons)) {
       const d = CONFIG.META_UPGRADES[key];
       const lvl = meta.levels[key];
@@ -85,7 +85,7 @@ export function initGameOver(root, actions) {
       const btn = metaButtons[key];
       btn.textContent = cost === null
         ? `${d.name}: ${currentText(key)} (max)`
-        : `Buy ${d.name} (${perLevelText(key)}) — ${cost} mc`;
+        : `Buy ${d.name} (${perLevelText(key)}) — ${cost} g`;
       btn.disabled = cost === null || meta.credits < cost;
     }
   }
@@ -98,7 +98,7 @@ export function initGameOver(root, actions) {
       `Survived: ${mm}m ${ss.toString().padStart(2, '0')}s\n` +
       `Enemies killed: ${runStats.killed}` +
       (runStats.leaked != null ? `   leaked: ${runStats.leaked}` : '');
-    award.textContent = `+${runStats.earned} meta-credits earned`;
+    award.textContent = `+${runStats.earned} gems earned`;
     refresh();
     root.hidden = false;
   }

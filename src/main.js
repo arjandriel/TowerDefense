@@ -85,7 +85,7 @@ function pickEnemyType() {
   return 'grunt';
 }
 
-/** End the run: award meta-credits, persist meta, show the game-over overlay. */
+/** End the run: award gems, persist meta state, show the game-over overlay. */
 function endRun() {
   state.gameOver = true;
   const earned = metaAward(state.enemiesKilled, state.time);

@@ -5,7 +5,7 @@ import { Tower, TOWER_TYPES, MAX_LEVEL, normalizeTypeName } from './tower.js';
 import { meta } from './meta.js';
 
 /**
- * Save/load (spec section 9): the whole game — meta-credits, purchased
+ * Save/load (spec section 9): the whole game — gems, purchased
  * meta upgrades, and the active run (map, towers, enemies in flight,
  * economy) — lives in one versioned JSON blob under a single localStorage
  * key. Projectiles are NOT saved: they are transient, and towers simply

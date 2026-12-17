@@ -92,9 +92,9 @@ export function initShop(root, state, actions) {
   // --- Refresh: sync all labels/disabled states from live state -------------
   function refresh() {
     creditsLabel.textContent = `Credits: ${Math.floor(state.credits)}`;
-    metaLabel.textContent = `Meta-credits: ${meta.credits}`;
+    metaLabel.textContent = `Gems: ${meta.credits}`;
     // Live projection of the game-over award: what this run is worth so far
-    earnedLabel.textContent = `This run: +${metaAward(state.enemiesKilled, state.time)} meta-credits earned`;
+    earnedLabel.textContent = `This run: +${metaAward(state.enemiesKilled, state.time)} gems earned`;
 
     // Tower buttons: highlight selected, dim unaffordable
     for (const name of SHOP_TOWERS) {
