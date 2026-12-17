@@ -210,6 +210,7 @@ export function restoreRun(run, state) {
   // Selections and projectiles are UI/transient: reset them.
   state.selectedType = null;
   state.selectedTower = null;
+  state.hoverTile = null;
   state.projectiles = [];
   state.gameOver = false;
 }

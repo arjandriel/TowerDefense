@@ -38,6 +38,7 @@ const state = {
   time: 0,       // seconds alive
   selectedType: null,   // tower type chosen for placement
   selectedTower: null,  // placed tower selected (upgrade/sell/range)
+  hoverTile: null,      // tile under the cursor while placing (ghost preview, issue #5)
   gameOver: false,      // run ended: updates stop, overlay shows
   floaters: [],    // floating "+N cr" texts on kills (visual polish, M7)
 };
@@ -157,6 +158,7 @@ function restartRun() {
   state.time = 0;
   state.selectedType = null;
   state.selectedTower = null;
+  state.hoverTile = null;
   state.gameOver = false;
   resumePending = false;
   resume.hide();
@@ -175,12 +177,19 @@ function sellTower(tw) {
 
 // --- Canvas input -----------------------------------------------------------
 
-canvas.addEventListener('click', (e) => {
+/** Tile coordinates under the mouse pointer for a canvas event. */
+function tileFromEvent(e) {
   const rect = canvas.getBoundingClientRect();
   const scaleX = canvas.width / rect.width;
   const scaleY = canvas.height / rect.height;
-  const tileX = Math.floor((e.clientX - rect.left) * scaleX / CONFIG.TILE_SIZE);
-  const tileY = Math.floor((e.clientY - rect.top) * scaleY / CONFIG.TILE_SIZE);
+  return {
+    x: Math.floor((e.clientX - rect.left) * scaleX / CONFIG.TILE_SIZE),
+    y: Math.floor((e.clientY - rect.top) * scaleY / CONFIG.TILE_SIZE),
+  };
+}
+
+canvas.addEventListener('click', (e) => {
+  const { x: tileX, y: tileY } = tileFromEvent(e);
 
   const existing = towerAt(tileX, tileY);
   if (existing) {
@@ -207,13 +216,20 @@ canvas.addEventListener('click', (e) => {
 // Right-click a tower to sell it (spec section 6)
 canvas.addEventListener('contextmenu', (e) => {
   e.preventDefault();
-  const rect = canvas.getBoundingClientRect();
-  const scaleX = canvas.width / rect.width;
-  const scaleY = canvas.height / rect.height;
-  const tileX = Math.floor((e.clientX - rect.left) * scaleX / CONFIG.TILE_SIZE);
-  const tileY = Math.floor((e.clientY - rect.top) * scaleY / CONFIG.TILE_SIZE);
+  const { x: tileX, y: tileY } = tileFromEvent(e);
   const tw = towerAt(tileX, tileY);
   if (tw) sellTower(tw);
+});
+
+// Hover preview (issue #5): track the tile under the cursor so the renderer
+// can ghost the selected tower + its range before committing to a placement.
+canvas.addEventListener('mousemove', (e) => {
+  const t = tileFromEvent(e);
+  const inside = t.x >= 0 && t.y >= 0 && t.x < CONFIG.GRID_W && t.y < CONFIG.GRID_H;
+  state.hoverTile = inside ? t : null;
+});
+canvas.addEventListener('mouseleave', () => {
+  state.hoverTile = null;
 });
 
 window.addEventListener('keydown', (e) => {
@@ -363,6 +379,31 @@ function render() {
   // Towers (and the selected tower's range)
   for (const tower of state.towers) tower.draw(ctx);
   if (state.selectedTower) state.selectedTower.drawRange(ctx);
+
+  // Placement ghost + range preview (issue #5): while a tower type is
+  // selected, show it semi-transparent on the hovered tile together with the
+  // range it would cover. White ring + normal ghost when the tile is
+  // buildable and affordable; red wash + red ring otherwise.
+  if (state.selectedType && state.hoverTile) {
+    const { x: hx, y: hy } = state.hoverTile;
+    const T = CONFIG.TILE_SIZE;
+    const ok = state.map.canBuildAt(hx, hy) && state.credits >= TOWER_TYPES[state.selectedType].cost;
+    ctx.globalAlpha = 0.6;
+    if (!ok) {
+      ctx.fillStyle = 'rgba(216, 74, 74, 0.4)';
+      ctx.fillRect(hx * T, hy * T, T, T);
+    }
+    const ghost = new Tower(state.selectedType, hx, hy); // cheap; only while hovering
+    ghost.draw(ctx);
+    // Ring at full opacity (not under the ghost alpha) so it reads clearly
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 1;
+    const stats = ghost.effectiveStats();
+    ctx.strokeStyle = ok ? 'rgba(232, 238, 245, 0.5)' : 'rgba(216, 74, 74, 0.7)';
+    ctx.beginPath();
+    ctx.arc(ghost.x, ghost.y, ghost.typeName === 'slow' ? stats.radius : stats.range, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
   // Enemies + projectiles
   for (const enemy of state.enemies) enemy.draw(ctx);
