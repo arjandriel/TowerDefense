@@ -1,5 +1,7 @@
 # Endless Tower Defense
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 An endless tower defense game that runs in the browser using **Vanilla JavaScript + HTML5 Canvas** — no frameworks, no build step, no external assets. Everything is drawn programmatically and audio is synthesized with WebAudio.
 
 Enemies spawn on a timer and walk one of 1–3 procedurally generated serpentine routes toward your base. Kill them to earn credits, spend credits on towers and upgrades, and survive as long as you can — difficulty scales with time alive and never caps. When the base hits 0 HP the run ends and you bank **meta-credits** that buy permanent upgrades for future runs.
@@ -106,3 +108,7 @@ Re-run the sim after any change to `src/config.js` — all difficulty and econom
 ## Docs
 
 The full design (map generation guarantees, difficulty formulas, save format, milestones) lives in [`docs/tower-defense-spec.md`](docs/tower-defense-spec.md).
+
+## License
+
+Released under the [MIT License](LICENSE) — use it, modify it, learn from it.
