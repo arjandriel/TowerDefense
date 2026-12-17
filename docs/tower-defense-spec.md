@@ -31,7 +31,7 @@ TowerDefense/
   index.html
   css/style.css
   src/
-    main.js          # bootstrap, game loop, input, canvas HUD strip
+    main.js          # bootstrap, game loop, input, HUD strip sync
     config.js        # all tuning constants in one place (+ balance provenance notes)
     map.js           # procedural map generation + rendering
     enemy.js         # enemy types, movement, rendering (pop-in / hit flash / frost)
@@ -139,7 +139,7 @@ Two currencies:
 
 - Difficulty is driven by **time alive**, not a wave counter: `difficulty = 1 + minutesAlive × 0.4`.
 - Scales: enemy HP (`(1 + 0.25·min)^1.5`), enemy speed (linear in difficulty), spawn interval (`max(0.5 s, 2 s / difficulty)`), enemy-type variety (unlocks at 1.5 / 2.0 / 2.5).
-- Current difficulty, time alive, kills/leaks and income are shown in the canvas HUD strip so the escalation is visible.
+- Current difficulty, time alive, kills/leaks and income are shown in the HUD strip so the escalation is visible.
 - Balance is verified headlessly with `node tools/balance-sim.mjs`: a greedy gun-spam policy survives a median of ~6.4 min (p10 ~3.7, p90 ~6.7), a human-like upgrader ~5 min; no simulated run survives past 8 min. Kill rewards are sub-linear in enemy strength (section 4) so the economy can't outpace difficulty (issue #1). First leaks land around 3.5–5 min, driven by scout speed. Re-run the sim after any change to `config.js`.
 
 ## 9. Save / Load
@@ -153,7 +153,7 @@ Two currencies:
 
 ## 10. UI
 
-- **Canvas HUD strip (top 24 px):** `mm:ss · diff ×N.NN · kills · leaks · alive · income +N/s`.
+- **HUD strip (DOM, directly above the canvas — issue #10):** `mm:ss · diff ×N.NN · kills · leaks · alive · income +N/s`. It used to be painted onto the top 24 px of the canvas, which covered the top grid row; it now lives in its own styled strip so the full grid is always visible.
 - **Base HP bar** bottom-left of the canvas with a numeric readout; a placement hint line sits just above it.
 - **Shop sidebar (right):** credits, meta-credits balance, and a live "This run: +N meta-credits earned" projection of the game-over award; tower buttons with costs (keys 1–4); selected-tower panel (live stats, Upgrade/Sell with costs); global upgrades (Income, Repair); New map (`R`) and Sound (`M`) buttons; controls hint.
 - **Kill floaters:** "+N cr" text drifts up and fades out (~0.9 s) on every kill.

@@ -16,6 +16,7 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 canvas.width = CONFIG.GRID_W * CONFIG.TILE_SIZE;
 canvas.height = CONFIG.GRID_H * CONFIG.TILE_SIZE;
+const hudEl = document.getElementById('hud'); // stats strip above the canvas (issue #10)
 
 // Tower type order for number-key selection (1-4)
 const TYPE_KEYS = ['gun', 'sniper', 'splash', 'slow'];
@@ -376,22 +377,20 @@ function render() {
     ctx.fillText(f.text, f.x - 8, f.y - 14 - 16 * t);
   }
 
-  // Canvas HUD strip (top): run stats at a glance; shop lives in the sidebar
+  // HUD strip (DOM, above the canvas — issue #10): run stats at a glance;
+  // shop lives in the sidebar. textContent is only touched when it changes,
+  // so the strip costs nothing on idle frames.
   const mm = Math.floor(state.time / 60);
   const ss = Math.floor(state.time % 60);
-  ctx.fillStyle = 'rgba(13, 20, 32, 0.82)';
-  ctx.fillRect(0, 0, canvas.width, 24);
-  ctx.fillStyle = CONFIG.COLORS.hudText;
-  ctx.font = '12px monospace';
-  ctx.fillText(
+  const hudText =
     `${mm}:${ss.toString().padStart(2, '0')}  ` +
     `diff x${difficulty().toFixed(2)}  ` +
     `kills ${state.enemiesKilled}  leaks ${state.enemiesLeaked}  ` +
-    `alive ${state.enemies.length}  income +${incomeRate().toFixed(1)}/s`,
-    8, 16
-  );
+    `alive ${state.enemies.length}  income +${incomeRate().toFixed(1)}/s`;
+  if (hudEl.textContent !== hudText) hudEl.textContent = hudText;
 
   // Base HP bar (bottom-left of canvas)
+  ctx.font = '12px monospace'; // explicit: the canvas no longer paints a HUD strip above
   const barW = 120, barH = 10, bx = 8, by = canvas.height - 22;
   const frac = state.baseHp / state.maxBaseHp;
   ctx.fillStyle = '#0d1420';
