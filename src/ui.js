@@ -89,6 +89,10 @@ export function initShop(root, state, actions) {
   const soundBtn = el('button');
   soundBtn.addEventListener('click', () => actions.toggleSound());
   runSection.appendChild(soundBtn);
+  // Factory reset (issue #23) — destructive, styled as such
+  const clearBtn = el('button', 'danger', 'Clear save data');
+  clearBtn.addEventListener('click', () => actions.clearSave());
+  runSection.appendChild(clearBtn);
   root.appendChild(runSection);
 
   const hint = el('div', 'hint', 'Click a free tile to build. Click a tower to select it. Right-click a tower to sell.');

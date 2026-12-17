@@ -80,7 +80,7 @@ Per-tower mastery upgrades multiply on top of the tower's own upgrade levels.
 
 ## Saving
 
-The whole game persists to `localStorage` under `tower-defense-save` as a versioned JSON blob (meta state incl. personal bests + the active run: map, towers, enemies in flight, economy numbers). Auto-saves every 5 seconds and on page unload. On reload you get a "Save found" overlay offering **Continue run** or **Start new run**. Corrupt or invalid saves are cleared automatically.
+The whole game persists to `localStorage` under `tower-defense-save` as a versioned JSON blob (meta state incl. personal bests + the active run: map, towers, enemies in flight, economy numbers). Auto-saves every 5 seconds and on page unload. On reload you get a "Save found" overlay offering **Continue run** or **Start new run**. Corrupt or invalid saves are cleared automatically. The shop sidebar also has a **Clear save data** button (with confirmation) for a full factory reset: meta-credits, upgrades, records and the current run (issue #23).
 
 ## Project layout
 

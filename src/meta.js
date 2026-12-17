@@ -38,6 +38,19 @@ export function metaCost(key) {
   return d.costBase * (meta.levels[key] + 1);
 }
 
+/**
+ * Factory reset of the permanent meta state (issue #23): credits, upgrade
+ * levels and personal records all go back to zero. Called together with
+ * clearSave() (storage) and restartRun() (fresh run) from the shop's
+ * "Clear save data" button.
+ */
+export function resetMeta() {
+  meta.credits = 0;
+  for (const key of Object.keys(meta.levels)) meta.levels[key] = 0;
+  meta.records.bestTime = 0;
+  meta.records.bestKills = 0;
+}
+
 /** Buy one level of a meta upgrade if affordable. Returns true on success. */
 export function buyMeta(key) {
   const cost = metaCost(key);
