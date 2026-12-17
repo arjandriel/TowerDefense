@@ -43,7 +43,7 @@ python -m http.server 8765
 | Slow | 80 | — | — | ~2.5 tiles | Slows enemies 50% in an aura (pulsing wave ring) |
 | Pyro | 150 | 12/s burn | — | ~2.2 tiles | Burns **every** enemy in an aura (burning enemies glow orange with a flickering flame ring + rising embers); unlocked with meta-credits |
 
-Towers upgrade to level 3: each level adds +25% damage, +20% fire rate and +10% range (splash radius +25%, slow aura strengthens). Bullet size grows with the firing tower's level. Each type has its own silhouette — Gun: square turret, Sniper: diamond, Splash: hexagon, Slow: circular pad, Pyro: triangle — and shooter barrels rotate to track their current target.
+Towers upgrade to level 3: each level adds +25% damage, +20% fire rate and +10% range (splash radius +25%, slow aura strengthens). Bullet size grows with the firing tower's level. Each type has its own silhouette — Gun: square turret, Sniper: diamond, Splash: hexagon, Slow: circular pad, Pyro: triangle — and shooter barrels rotate to track their current target. While a type is selected for placement, the shop sidebar shows its cost and stats before you build.
 
 ## Enemies
 

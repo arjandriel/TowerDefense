@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { TOWER_TYPES, MAX_LEVEL } from './tower.js';
+import { TOWER_TYPES, MAX_LEVEL, Tower } from './tower.js';
 import { meta, metaAward, isTowerUnlocked } from './meta.js';
 import { isMuted } from './audio.js';
 
@@ -54,9 +54,10 @@ export function initShop(root, state, actions) {
   }
   root.appendChild(towerSection);
 
-  // --- Selected tower panel (upgrade / sell) --------------------------------
+  // --- Selected tower panel (upgrade / sell; doubles as placing info) -------
   const selSection = el('div', 'section');
-  selSection.appendChild(el('div', 'hint', 'Selected tower'));
+  const selHint = el('div', 'hint', 'Selected tower');
+  selSection.appendChild(selHint);
   const selInfo = el('div', 'sel-info');
   selSection.appendChild(selInfo);
   const upgradeBtn = el('button');
@@ -121,11 +122,21 @@ export function initShop(root, state, actions) {
       btn.disabled = state.credits < type.cost;
     }
 
-    // Selected tower panel
+    // Selected tower / placing panel (issue #32): a placed tower's live
+    // stats win; while a type is selected for placement, show what that
+    // tower does (cost + level-1 stats, mastery bonuses included) so the
+    // player knows before building.
     const tw = state.selectedTower;
-    selInfo.textContent = tw
-      ? describeTower(tw)
-      : '(click a tower on the map)';
+    if (tw) {
+      selHint.textContent = 'Selected tower';
+      selInfo.textContent = describeTower(tw);
+    } else if (state.selectedType) {
+      selHint.textContent = 'Placing';
+      selInfo.textContent = describePlacing(state.selectedType);
+    } else {
+      selHint.textContent = 'Selected tower';
+      selInfo.textContent = '(click a tower on the map)';
+    }
     upgradeBtn.style.display = tw ? '' : 'none';
     sellBtn.style.display = tw ? '' : 'none';
     if (tw) {
@@ -168,10 +179,10 @@ function fmtClock(sec) {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-/** One-line stat summary for a tower at its current level. */
-function describeTower(tw) {
+/** Stat lines shared by the selected-tower and placing panels. */
+function statLines(tw) {
   const s = tw.effectiveStats();
-  const lines = [`${tw.type.name} — Lv ${tw.level}`];
+  const lines = [];
   if (tw.typeName === 'slow') {
     lines.push(`Slow: ${Math.round((1 - s.slow) * 100)}%  Radius: ${Math.round(s.radius / CONFIG.TILE_SIZE)} tiles`);
   } else if (tw.typeName === 'pyro') {
@@ -181,5 +192,19 @@ function describeTower(tw) {
     lines.push(`Fire rate: ${s.fireRate.toFixed(1)}/s`);
     if (s.splashRadius) lines.push(`Splash: ${Math.round(s.splashRadius / CONFIG.TILE_SIZE)} tiles`);
   }
-  return lines.join('\n');
+  return lines;
+}
+
+/** One-line stat summary for a tower at its current level. */
+function describeTower(tw) {
+  return [`${tw.type.name} — Lv ${tw.level}`, ...statLines(tw)].join('\n');
+}
+
+/**
+ * What a tower type does before it's built (issue #32): cost + the stats it
+ * would have at level 1 (including any mastery meta bonuses).
+ */
+function describePlacing(typeName) {
+  const tw = new Tower(typeName, 0, 0); // throwaway instance: stats only
+  return [`${tw.type.name} — ${tw.type.cost} cr`, ...statLines(tw)].join('\n');
 }
