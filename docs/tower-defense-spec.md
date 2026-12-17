@@ -19,7 +19,7 @@ An endless tower defense game that runs in the browser using **Vanilla JavaScrip
 | Language | Vanilla JS (ES modules) |
 | Rendering | HTML5 `<canvas>`, fixed 60 fps ticks via `requestAnimationFrame` (accumulator loop, max 5 ticks per frame, accumulated time dropped after a stall) |
 | State | Plain JS objects; save/restore to `localStorage` |
-| Serving | Any static server (e.g. `npx serve` or VS Code Live Server) |
+| Serving | Any static server (e.g. `npx serve` or VS Code Live Server); also published via **GitHub Pages** at `arjandriel.github.io/TowerDefense` (issue #15), served straight from the repo |
 | Assets | Programmatic drawing (shapes/gradients), no external images |
 | Audio | WebAudio-synthesized blips (no files): shoot / hit / kill / leak / place / sell / upgrade / repair / error / meta-buy / game-over. Rapid repeats are throttled per sound; mute toggle (`M`) persisted in `localStorage` |
 | Tooling | `tools/balance-sim.mjs` — headless balance simulation; all game modules are DOM-free and importable in Node |
