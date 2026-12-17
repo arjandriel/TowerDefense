@@ -102,11 +102,15 @@ export function initGameOver(root, actions) {
   panel.appendChild(award);
 
   // --- Gem shop ------------------------------------------------------------
+  // Header + balance stay pinned; the (now long) upgrade list lives in its
+  // own scroll area so the panel never outgrows the viewport and the
+  // "New run" button below stays reachable without scrolling.
   const shopHeader = el('div', 'hint', 'Gem shop (permanent upgrades)');
   panel.appendChild(shopHeader);
   const metaBalance = el('div', 'credits');
   panel.appendChild(metaBalance);
 
+  const shopArea = el('div', 'shop-area');
   const metaButtons = {};
   for (const key of Object.keys(CONFIG.META_UPGRADES)) {
     const btn = el('button');
@@ -120,9 +124,10 @@ export function initGameOver(root, actions) {
       }
       refresh();
     });
-    panel.appendChild(btn);
+    shopArea.appendChild(btn);
     metaButtons[key] = btn;
   }
+  panel.appendChild(shopArea);
 
   const newRunBtn = el('button', 'primary');
   newRunBtn.textContent = 'New run';
