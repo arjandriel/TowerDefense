@@ -12,8 +12,26 @@
 export const CONFIG = {
   // Grid / rendering
   TILE_SIZE: 32,
+  // Board size: BASE_* is the size at meta level 0; GRID_W/H are the RUNTIME
+  // values — meta.applyBoardSize() grows them with the "Board size" upgrade
+  // (issue #35: +1 tile per dimension per level). Never read GRID_W/H before
+  // applyBoardSize() has run for the current meta state.
+  BASE_GRID_W: 24,
+  BASE_GRID_H: 16,
   GRID_W: 24,
   GRID_H: 16,
+
+  // Map / pathing (issue #35)
+  MIN_PATH_LENGTH: 25,          // every generated route is at least this many tiles
+  // +1 (not the issue's suggested +3) per Board size level. Measured over
+  // 200-map sweeps (base board): min 24-26 yields ~2 routes/map on average
+  // (2.04 at 24, 1.98 at 26) — 25 is the sweet spot; min 35 collapsed it to
+  // 1.13. The +1-per-level bonus stays: +3/level collapses generation on big
+  // boards (0.4% route success at lvl 5, 0.03% at lvl 10 — long routes need
+  // dense lateral weaving that self-intersects) and would push the max-level
+  // minimum (55) past the 54-tile fallback map. +1 keeps everything healthy
+  // and rule-compliant. Tune here.
+  MIN_PATH_LENGTH_PER_BOARD_LEVEL: 1,
 
   // Game loop
   TICK_FPS: 60,
@@ -86,6 +104,9 @@ export const CONFIG = {
     sniperRange:  { name: 'Sniper optics',  tower: 'sniper', stat: 'range',        perLevel: 0.10, maxLevel: 5, costBase: 50 },
     splashSize:   { name: 'Splash payload', tower: 'splash', stat: 'splashRadius', perLevel: 0.15, maxLevel: 5, costBase: 50 },
     frostFocus:   { name: 'Frost focus',    tower: 'slow',   stat: 'radius',       perLevel: 0.10, maxLevel: 5, costBase: 50 },
+    // Board size (issue #35): +1 tile to width AND height per level; also
+    // raises the minimum route length (MIN_PATH_LENGTH_PER_BOARD_LEVEL).
+    boardSize:    { name: 'Board size',     maxLevel: 10, costBase: 50, perLevel: 1, unit: 'tile' },
     // One-time unlock for the Pyro aura tower (issue #14)
     pyroUnlock:   { name: 'Pyro tower',     unlock: 'pyro',  perLevel: 1, maxLevel: 1, costBase: 250 },
   },

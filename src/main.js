@@ -7,15 +7,20 @@ import { initShop } from './ui.js';
 import { initGameOver } from './gameover.js';
 import { initResume } from './resume.js';
 import { saveGame, saveMetaOnly, loadSave, clearSave, applyMeta, restoreRun, SAVE_INTERVAL_MS } from './save.js';
-import { meta, metaAward, runStartCredits, runBaseHp, damageMul, spawnMul, hpScale, isTowerUnlocked, resetMeta } from './meta.js';
+import { meta, metaAward, runStartCredits, runBaseHp, damageMul, spawnMul, hpScale, isTowerUnlocked, resetMeta, applyBoardSize } from './meta.js';
 import { play, toggleMute } from './audio.js';
 
 // --- Canvas setup -----------------------------------------------------------
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-canvas.width = CONFIG.GRID_W * CONFIG.TILE_SIZE;
-canvas.height = CONFIG.GRID_H * CONFIG.TILE_SIZE;
+// Canvas tracks the runtime grid size, which the Board size meta upgrade can
+// grow (issue #35) — resizeCanvas() is called wherever that size changes.
+function resizeCanvas() {
+  canvas.width = CONFIG.GRID_W * CONFIG.TILE_SIZE;
+  canvas.height = CONFIG.GRID_H * CONFIG.TILE_SIZE;
+}
+resizeCanvas();
 const hudEl = document.getElementById('hud'); // stats strip above the canvas (issue #10)
 
 // Tower type order for number-key selection (1-4, plus 5 for Pyro once
@@ -169,6 +174,10 @@ const actions = {
 
 /** Start a fresh run: new map, meta-boosted credits and base HP. */
 function restartRun() {
+  // Board size upgrade (issue #35): sync the runtime grid + canvas BEFORE
+  // generating the map.
+  applyBoardSize();
+  resizeCanvas();
   state.map = generateMap();
   state.enemies = [];
   state.towers = [];
@@ -314,8 +323,10 @@ const resume = initResume(document.getElementById('resume'), {
 // start a fresh one (meta-boosted credits / base HP).
 
 let savedRun = null;
-const save = loadSave();
+const save = loadSave(); // derives the board size from the save's own meta before validating (issue #35)
 if (save && save.meta) applyMeta(save.meta);
+applyBoardSize(); // runtime grid matches the restored meta (issue #35)
+resizeCanvas();
 
 if (save && save.run) {
   savedRun = save.run;

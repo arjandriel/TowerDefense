@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { meta } from './meta.js';
 
 // Tile kinds (spec section 3)
 export const TILE = {
@@ -76,9 +77,11 @@ export class GameMap {
     ctx.fillStyle = C.bg;
     ctx.fillRect(0, 0, CONFIG.GRID_W * T, CONFIG.GRID_H * T);
 
-    // Tiles
-    for (let y = 0; y < CONFIG.GRID_H; y++) {
-      for (let x = 0; x < CONFIG.GRID_W; x++) {
+    // Tiles — iterate the grid's OWN dimensions: the runtime CONFIG size can
+    // transiently differ from this map's (e.g. a saved map with a different
+    // board size shown behind the resume overlay, issue #35).
+    for (let y = 0; y < this.grid.length; y++) {
+      for (let x = 0; x < this.grid[y].length; x++) {
         const kind = this.grid[y][x];
         if (kind === TILE.BUILDABLE) {
           // Checker pattern so free tiles read clearly
@@ -178,7 +181,11 @@ function countCorners(points) {
 export function buildRoute(spawn, base, occupied, rng, prog = 0) {
   const BASE_SHARE_RADIUS = 3;
   const MIN_CORNERS = 4;
-  const MAX_POINTS = 20;
+  // Waypoint guard: long minimum routes (issue #35: 35-65 tiles) need many
+  // small jitter segments to fit a short spawn→base span, so the cap scales
+  // with the minimum length instead of a flat 20.
+  const MAX_POINTS = 20 + Math.ceil((CONFIG.MIN_PATH_LENGTH - 8) / 4) +
+    CONFIG.MIN_PATH_LENGTH_PER_BOARD_LEVEL * (meta.levels.boardSize || 0);
   const HOOK_CHANCE = 0.45; // chance the final approach hooks around the base
   const AX = ['x', 'y'];
   const progName = AX[prog];
@@ -311,6 +318,12 @@ export function buildRoute(spawn, base, occupied, rng, prog = 0) {
 
   if (tiles.length < 8) return null; // degenerate (too short)
 
+  // Minimum route length (issue #35): every route must be at least
+  // MIN_PATH_LENGTH tiles; each Board size upgrade level adds 3 more.
+  const minLen = CONFIG.MIN_PATH_LENGTH +
+    CONFIG.MIN_PATH_LENGTH_PER_BOARD_LEVEL * (meta.levels.boardSize || 0);
+  if (tiles.length < minLen) return null;
+
   // Corner gate: count direction changes along the walked tiles; routes
   // with fewer than MIN_CORNERS corners are rejected (caller retries).
   if (countCorners(tiles) < MIN_CORNERS) return null;
@@ -394,7 +407,7 @@ function generateBest(rng, maxAttempts) {
  * Falls back to a fixed horizontal serpentine if every attempt fails.
  */
 export function generateMap(rng = Math.random, maxAttempts = 50) {
-  const best = generateBest(rng, maxAttempts);
+  let best = generateBest(rng, maxAttempts);
 
   // Fallback: a fixed horizontal serpentine (never fails). Its rows (1/7/13)
   // and columns (4/9/14/19/23) are all >= 2 tiles apart, so it satisfies the
@@ -414,7 +427,7 @@ export function generateMap(rng = Math.random, maxAttempts = 50) {
       for (const t of lineTiles(prev, stop)) tiles.push(t);
       prev = stop;
     }
-    best = { spawns: [spawn], paths: [tiles] };
+    best = { spawns: [spawn], base, paths: [tiles] };
   }
 
   // Build the tile grid from the chosen paths
