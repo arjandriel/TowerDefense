@@ -7,7 +7,7 @@ import { initShop } from './ui.js';
 import { initGameOver } from './gameover.js';
 import { initResume } from './resume.js';
 import { saveGame, saveMetaOnly, loadSave, clearSave, applyMeta, restoreRun, SAVE_INTERVAL_MS } from './save.js';
-import { meta, metaAward, runStartCredits, runBaseHp, damageMul, spawnMul, hpScale, isTowerUnlocked } from './meta.js';
+import { meta, metaAward, runStartCredits, runBaseHp, damageMul, spawnMul, hpScale, isTowerUnlocked, resetMeta } from './meta.js';
 import { play, toggleMute } from './audio.js';
 
 // --- Canvas setup -----------------------------------------------------------
@@ -154,6 +154,15 @@ const actions = {
   newMap() {
     // Spec section 10: confirm if a run is already active
     if (!state.gameOver && state.time > 1 && !window.confirm('Restart the current run?')) return;
+    restartRun();
+  },
+  // Factory reset (issue #23): wipe meta state, the save blob and the active
+  // run. Destructive, so it asks first; restartRun() then persists the clean
+  // state immediately.
+  clearSave() {
+    if (!window.confirm('Clear ALL save data? Meta-credits, upgrades, records and the current run will be lost.')) return;
+    resetMeta();
+    clearSave();
     restartRun();
   },
 };

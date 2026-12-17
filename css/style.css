@@ -103,6 +103,17 @@ canvas#game {
   cursor: not-allowed;
 }
 
+/* Destructive actions (issue #23): muted red so "Clear save data" reads
+   as dangerous without shouting. */
+#shop button.danger {
+  color: #e08585;
+  border-color: #5a3030;
+}
+
+#shop button.danger:hover {
+  background: #3a2430;
+}
+
 #shop .cost {
   float: right;
   color: #d8a24a;
