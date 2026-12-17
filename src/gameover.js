@@ -24,6 +24,11 @@ export function initGameOver(root, actions) {
   const stats = el('div', 'stats');
   panel.appendChild(stats);
 
+  // Personal-best line (issue #13): "NEW RECORD" when this run beat the
+  // previous best time, otherwise the current best for comparison.
+  const record = el('div', 'record');
+  panel.appendChild(record);
+
   const award = el('div', 'award');
   panel.appendChild(award);
 
@@ -90,6 +95,13 @@ export function initGameOver(root, actions) {
     }
   }
 
+  /** mm:ss clock format for the record line (issue #13). */
+  function clock(sec) {
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  }
+
   /** Show the overlay with this run's stats. */
   function show(runStats) {
     const mm = Math.floor(runStats.time / 60);
@@ -98,6 +110,15 @@ export function initGameOver(root, actions) {
       `Survived: ${mm}m ${ss.toString().padStart(2, '0')}s\n` +
       `Enemies killed: ${runStats.killed}` +
       (runStats.leaked != null ? `   leaked: ${runStats.leaked}` : '');
+    if (runStats.isRecord) {
+      record.className = 'record new';
+      record.textContent = runStats.prevBestTime > 0
+        ? `★ NEW RECORD — previous best: ${clock(runStats.prevBestTime)}`
+        : '★ First run recorded!';
+    } else {
+      record.className = 'record';
+      record.textContent = `Best run: ${clock(meta.records.bestTime)} · ${meta.records.bestKills} kills`;
+    }
     award.textContent = `+${runStats.earned} meta-credits earned`;
     refresh();
     root.hidden = false;

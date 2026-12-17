@@ -85,14 +85,27 @@ function pickEnemyType() {
   return 'grunt';
 }
 
-/** End the run: award meta-credits, persist meta, show the game-over overlay. */
+/** End the run: award meta-credits, update personal records, show the overlay. */
 function endRun() {
   state.gameOver = true;
   const earned = metaAward(state.enemiesKilled, state.time);
   meta.credits += earned;
+  // Personal bests (issue #13): compare against the stored records BEFORE
+  // updating them, so the game-over screen can report a new record.
+  const prevBestTime = meta.records.bestTime;
+  const isRecord = state.time > prevBestTime;
+  if (isRecord) meta.records.bestTime = state.time;
+  if (state.enemiesKilled > meta.records.bestKills) meta.records.bestKills = state.enemiesKilled;
   saveMetaOnly(); // bank the award immediately; drop the dead run from the save
   play('gameover');
-  gameover.show({ time: state.time, killed: state.enemiesKilled, leaked: state.enemiesLeaked, earned });
+  gameover.show({
+    time: state.time,
+    killed: state.enemiesKilled,
+    leaked: state.enemiesLeaked,
+    earned,
+    isRecord,
+    prevBestTime,
+  });
 }
 
 // --- Shop actions -----------------------------------------------------------
@@ -419,16 +432,20 @@ function render() {
   }
 
   // HUD strip (DOM, above the canvas — issue #10): run stats at a glance;
-  // shop lives in the sidebar. textContent is only touched when it changes,
+  // shop lives in the sidebar. The markup is only rewritten when it changes,
   // so the strip costs nothing on idle frames.
   const mm = Math.floor(state.time / 60);
   const ss = Math.floor(state.time % 60);
-  const hudText =
-    `${mm}:${ss.toString().padStart(2, '0')}  ` +
+  const clock = `${mm}:${ss.toString().padStart(2, '0')}`;
+  // Live record indicator (issue #13): once this run passes the previous
+  // best time, the clock turns green and a ★ marker appears.
+  const beatingRecord = meta.records.bestTime > 0 && state.time > meta.records.bestTime;
+  const hudHtml =
+    (beatingRecord ? `<span class="rec">${clock}</span>  ★ record  ` : `${clock}  `) +
     `diff x${difficulty().toFixed(2)}  ` +
     `kills ${state.enemiesKilled}  leaks ${state.enemiesLeaked}  ` +
     `alive ${state.enemies.length}  income +${incomeRate().toFixed(1)}/s`;
-  if (hudEl.textContent !== hudText) hudEl.textContent = hudText;
+  if (hudEl.innerHTML !== hudHtml) hudEl.innerHTML = hudHtml;
 
   // Base HP bar (bottom-left of canvas)
   ctx.font = '12px monospace'; // explicit: the canvas no longer paints a HUD strip above
