@@ -1,12 +1,14 @@
 // All tuning constants live here (spec section 12: easy to change).
 //
-// Balance provenance (M7): verified with `node tools/balance-sim.mjs` — a
-// headless sim of the update loop with two bot policies. A greedy gun-spammer
-// survives a median of ~7 min (p10 ~4, p90 ~8.3); a human-like upgrader
-// (few guns + income + upgrades) ~6 min. First leaks land around t=3.5-5 min,
-// driven by scout speed, and difficulty keeps compounding after that — a
-// healthy endless curve that meta upgrades stretch further. Constants below
-// were left as specced; re-run the sim after any change here.
+// Balance provenance (M7 + issue #1): verified with `node tools/balance-sim.mjs`
+// — a headless sim of the update loop with two bot policies. A greedy
+// gun-spammer survives a median of ~6.4 min (p10 ~3.7, p90 ~6.7); a human-like
+// upgrader (few guns + income + upgrades) ~5 min. Kill rewards grow SUB-LINEARLY
+// with time-scaled enemy HP (CREDIT_REWARD_EXP < 1), so run income falls behind
+// difficulty instead of snowballing it — no run in the sim survives past 8 min,
+// and first leaks land around t=3.5-5 min, driven by scout speed. Difficulty
+// constants were left as specced; the economy was damped (issue #1). Re-run
+// the sim after any change here.
 export const CONFIG = {
   // Grid / rendering
   TILE_SIZE: 32,
@@ -48,7 +50,9 @@ export const CONFIG = {
 
   // Economy (spec sections 6-7)
   START_CREDITS: 200,        // credits at run start (meta "+100/level" stacks on top)
-  CREDIT_PER_KILL_DIV: 10,  // credits = ceil(enemyHp / 10)
+  CREDIT_PER_KILL_DIV: 10,  // credits = ceil(baseHp / 10 * growth), see CREDIT_REWARD_EXP
+  CREDIT_REWARD_EXP: 0.5,   // kill-reward growth vs time-scaled HP (issue #1: sub-linear
+                            // so income can't snowball past difficulty; 1.0 = old behavior)
   SELL_REFUND: 0.6,         // selling returns 60% of invested cost
 
   // Global upgrades (run-scoped, spec section 7)

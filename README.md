@@ -52,7 +52,7 @@ Difficulty = `1 + minutesAlive × 0.4`, and it scales enemy HP (`(1 + 0.25·min)
 
 ## Economy
 
-- **Kills** earn credits (shown as floating "+N cr" texts).
+- **Kills** earn credits (shown as floating "+N cr" texts). Rewards grow *sub-linearly* with time-scaled enemy HP (`ceil(baseHp / 10 × (maxHp/baseHp)^0.5)`), so late-run income falls behind difficulty instead of snowballing it.
 - **Global upgrades** (per run): Income (+0.5 cr/s per level, max 5, level N costs 50×N) and Base repair (+25 HP for 30 credits).
 - **Meta-credits** are awarded at game over: `floor(kills / 10 + minutesAlive × 5)`. The shop sidebar shows a live projection of what the current run is worth so far.
 - **Meta upgrades** (permanent, cost 50×N meta-credits per level):
@@ -98,7 +98,7 @@ All game modules are DOM-free and importable in Node, which is what makes the he
 ## Tools
 
 ```sh
-node tools/balance-sim.mjs   # headless balance check (gun-spam bot median ~7 min survival)
+node tools/balance-sim.mjs   # headless balance check (gun-spam bot median ~6.4 min survival)
 ```
 
 Re-run the sim after any change to `src/config.js` — all difficulty and economy numbers in it are sim-verified.

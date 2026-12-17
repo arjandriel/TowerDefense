@@ -337,7 +337,7 @@ function update(dtMs) {
   // Resolve enemy fates: killed => credits; reached base => base damage
   state.enemies = state.enemies.filter((enemy) => {
     if (enemy.hp <= 0) {
-      const reward = Math.ceil(enemy.maxHp / CONFIG.CREDIT_PER_KILL_DIV);
+      const reward = enemy.reward; // sub-linear in time-scaled HP (issue #1)
       state.credits += reward;
       state.enemiesKilled++;
       state.floaters.push({ x: enemy.x, y: enemy.y, text: `+${reward}`, age: 0 });

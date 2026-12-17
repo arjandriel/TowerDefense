@@ -81,7 +81,7 @@ The originally proposed `economy.js` was not needed: economy logic lives in
   Type is picked weighted-random among unlocked types; **swarm arrives in bursts of 4**.
 - HP formula (computed at spawn time): `hp = 20 × typeHpMul × (1 + 0.25 × minutesAlive)^1.5` (keeps getting stronger, no cap).
 - Enemy reaches base → base loses HP equal to the enemy's damage value; enemy is removed.
-- Killing an enemy → award credits: `credits = ceil(maxHp / 10)`. Because `maxHp` includes the time scaling, kills pay out more the longer the run survives.
+- Killing an enemy → award credits: `credits = ceil(baseHp / 10 × (maxHp / baseHp)^0.5)` where `baseHp = 20 × typeHpMul`. The growth exponent (0.5) is **sub-linear** in the time-scaled HP curve, so kills pay out more over time but income falls behind difficulty instead of snowballing it (issue #1; exponent 1.0 would restore the old `ceil(maxHp / 10)` behaviour).
 - Visual feedback: pop-in over the first 150 ms after spawn; brief white hit flash (~120 ms fade) after taking damage; while a slow tower is acting on it, an **icy tint** (strength scales with the slow amount) plus a **pulsing frost ring**.
 
 ## 5. Base
@@ -139,7 +139,7 @@ Two currencies:
 - Difficulty is driven by **time alive**, not a wave counter: `difficulty = 1 + minutesAlive × 0.4`.
 - Scales: enemy HP (`(1 + 0.25·min)^1.5`), enemy speed (linear in difficulty), spawn interval (`max(0.5 s, 2 s / difficulty)`), enemy-type variety (unlocks at 1.5 / 2.0 / 2.5).
 - Current difficulty, time alive, kills/leaks and income are shown in the canvas HUD strip so the escalation is visible.
-- Balance is verified headlessly with `node tools/balance-sim.mjs`: a greedy gun-spam policy survives a median of ~7 min (p10 ~4, p90 ~8.3), a human-like upgrader ~6 min; first leaks land around 3.5–5 min, driven by scout speed. Re-run the sim after any change to `config.js`.
+- Balance is verified headlessly with `node tools/balance-sim.mjs`: a greedy gun-spam policy survives a median of ~6.4 min (p10 ~3.7, p90 ~6.7), a human-like upgrader ~5 min; no simulated run survives past 8 min. Kill rewards are sub-linear in enemy strength (section 4) so the economy can't outpace difficulty (issue #1). First leaks land around 3.5–5 min, driven by scout speed. Re-run the sim after any change to `config.js`.
 
 ## 9. Save / Load
 
