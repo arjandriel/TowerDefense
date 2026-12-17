@@ -67,7 +67,7 @@ The originally proposed `economy.js` was not needed: economy logic lives in
 
 ## 4. Enemies
 
-- Spawned on an interval: `spawnInterval = max(0.5 s, 2 s / difficulty)`, further stretched by the meta spawn-rate upgrade (`× (1/0.95)^level`).
+- The first enemy spawns after a **10-second setup delay** (`SPAWN_START_DELAY_MS`, issue #21) so the player can place opening towers; the HUD shows a `first enemy in Ns` countdown until the first spawn. After that: spawned on an interval: `spawnInterval = max(0.5 s, 2 s / difficulty)`, further stretched by the meta spawn-rate upgrade (`× (1/0.95)^level`).
 - Spawned on a uniformly random path, walk tile-to-tile toward the base at `40 px/s × typeSpeedMul × difficulty × slowMul`.
 - Enemy types — per-type multipliers of the baseline (HP 20, speed 40 px/s, damage 5); unlock and gain weight as difficulty rises:
 
@@ -161,7 +161,7 @@ Two currencies:
 
 ## 10. UI
 
-- **HUD strip (DOM, directly above the canvas — issue #10):** `mm:ss · diff ×N.NN · kills · leaks · alive · income +N/s`. It used to be painted onto the top 24 px of the canvas, which covered the top grid row; it now lives in its own styled strip so the full grid is always visible. While the live run beats the previous best time, the clock turns green and a `★ record` marker appears (issue #13).
+- **HUD strip (DOM, directly above the canvas — issue #10):** `mm:ss · diff ×N.NN · kills · leaks · alive · income +N/s`, plus a `first enemy in Ns` countdown during the setup delay (issue #21). It used to be painted onto the top 24 px of the canvas, which covered the top grid row; it now lives in its own styled strip so the full grid is always visible. While the live run beats the previous best time, the clock turns green and a `★ record` marker appears (issue #13).
 - **Base HP bar** bottom-left of the canvas with a numeric readout; a placement hint line sits just above it.
 - **Shop sidebar (right):** credits, gem balance, a live "This run: +N gems earned" projection of the game-over award, and the personal best run line (time · kills, issue #13); tower buttons with costs (keys 1–4, plus Pyro on key 5 once unlocked — its button stays hidden until then, issue #14); selected-tower panel (live stats, Upgrade/Sell with costs); global upgrades (Income, Repair); New map (`R`) and Sound (`M`) buttons; controls hint.
 - **Kill floaters:** "+N cr" text drifts up and fades out (~0.9 s) on every kill.

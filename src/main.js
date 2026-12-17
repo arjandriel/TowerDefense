@@ -172,7 +172,9 @@ function restartRun() {
   state.enemiesKilled = 0;
   state.enemiesLeaked = 0;
   state.floaters = [];
-  state.spawnTimer = 0;
+  // First enemy arrives after the setup delay (issue #21), giving the player
+  // a head start to place initial towers. The countdown shows in the HUD.
+  state.spawnTimer = CONFIG.SPAWN_START_DELAY_MS;
   state.time = 0;
   state.selectedType = null;
   state.selectedTower = null;
@@ -446,11 +448,16 @@ function render() {
   // Live record indicator (issue #13): once this run passes the previous
   // best time, the clock turns green and a ★ marker appears.
   const beatingRecord = meta.records.bestTime > 0 && state.time > meta.records.bestTime;
+  // Setup-delay countdown (issue #21): until the first enemy spawns.
+  const firstSpawnIn = state.enemiesSpawned === 0 && state.spawnTimer > 0
+    ? `  first enemy in ${Math.ceil(state.spawnTimer / 1000)}s`
+    : '';
   const hudHtml =
     (beatingRecord ? `<span class="rec">${clock}</span>  ★ record  ` : `${clock}  `) +
     `diff x${difficulty().toFixed(2)}  ` +
     `kills ${state.enemiesKilled}  leaks ${state.enemiesLeaked}  ` +
-    `alive ${state.enemies.length}  income +${incomeRate().toFixed(1)}/s`;
+    `alive ${state.enemies.length}  income +${incomeRate().toFixed(1)}/s` +
+    firstSpawnIn;
   if (hudEl.innerHTML !== hudHtml) hudEl.innerHTML = hudHtml;
 
   // Base HP bar (bottom-left of canvas)

@@ -54,7 +54,7 @@ Towers upgrade to level 3: each level adds +25% damage, +20% fire rate and +10% 
 | Scout | 0.5× | 2× | 2.0 |
 | Swarm | 0.25× | 1.5× | 2.5 |
 
-Difficulty = `1 + minutesAlive × 0.4`, and it scales enemy HP (`(1 + 0.25·min)^1.5`), speed, spawn rate (floor 0.5s) and type variety — forever.
+Difficulty = `1 + minutesAlive × 0.4`, and it scales enemy HP (`(1 + 0.25·min)^1.5`), speed, spawn rate (floor 0.5s) and type variety — forever. The first enemy of a run arrives after a **10-second setup delay** (issue #21) — the HUD counts down until first contact, so you can place your opening towers.
 
 ## Economy
 
