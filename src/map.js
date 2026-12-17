@@ -8,6 +8,37 @@ export const TILE = {
   SPAWN: 'spawn',
 };
 
+// Base tile color follows the base's remaining HP (issue #31): green at
+// full, amber at half, red at empty — the same palette as the HP bar.
+const BASE_HP_STOPS = [
+  { at: 0.0, hex: '#d84a4a' },
+  { at: 0.5, hex: '#d8a24a' },
+  { at: 1.0, hex: '#3f8f5f' },
+];
+
+const hexToRgb = (hex) => [
+  parseInt(hex.slice(1, 3), 16),
+  parseInt(hex.slice(3, 5), 16),
+  parseInt(hex.slice(5, 7), 16),
+];
+
+/** Interpolated base color for an HP fraction in [0, 1]. */
+function baseHpColor(frac) {
+  const f = Math.max(0, Math.min(1, Number.isFinite(frac) ? frac : 1));
+  for (let i = 1; i < BASE_HP_STOPS.length; i++) {
+    if (f <= BASE_HP_STOPS[i].at) {
+      const a = BASE_HP_STOPS[i - 1];
+      const b = BASE_HP_STOPS[i];
+      const t = (f - a.at) / (b.at - a.at);
+      const ca = hexToRgb(a.hex);
+      const cb = hexToRgb(b.hex);
+      const c = ca.map((v, j) => Math.round(v + (cb[j] - v) * t));
+      return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+    }
+  }
+  return BASE_HP_STOPS[BASE_HP_STOPS.length - 1].hex;
+}
+
 /**
  * The map: a GRID_W x GRID_H grid of tiles.
  * Holds spawns (1-3), the base tile, and each path as an ordered list of
@@ -35,8 +66,9 @@ export class GameMap {
     return this.tileAt(x, y) === TILE.BUILDABLE;
   }
 
-  /** Draw the map onto a canvas context. */
-  draw(ctx) {
+  /** Draw the map onto a canvas context. `baseHpFrac` (0..1) tints the base
+   *  tile with the base's remaining life (issue #31); defaults to full. */
+  draw(ctx, baseHpFrac = 1) {
     const { TILE_SIZE: T } = CONFIG;
     const { COLORS: C } = CONFIG;
 
@@ -59,7 +91,7 @@ export class GameMap {
           ctx.fillStyle = C.spawn;
           ctx.fillRect(x * T, y * T, T, T);
         } else if (kind === TILE.BASE) {
-          ctx.fillStyle = C.base;
+          ctx.fillStyle = baseHpColor(baseHpFrac);
           ctx.fillRect(x * T, y * T, T, T);
         }
         // Faint grid lines. Explicit 1px: the canvas context keeps lineWidth
