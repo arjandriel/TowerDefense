@@ -64,9 +64,19 @@ export function hpScale(timeSec) {
   return Math.pow(1 + CONFIG.ENEMY_HP_SCALE_PER_MIN * minutes, CONFIG.ENEMY_HP_SCALE_EXP);
 }
 
-/** Meta credits awarded when a run ends (spec section 5). */
+/**
+ * Meta credits awarded when a run ends (spec section 5).
+ *
+ * The time component is DIFFICULTY-WEIGHTED (issue #3): difficulty grows as
+ * `1 + minutesAlive × 0.4`, so integrating it over the run gives
+ * "difficulty-minutes" = M + (DIFFICULTY_PER_MINUTE/2)·M². A minute survived
+ * at high difficulty is therefore worth more than a minute at low difficulty —
+ * long, hard runs pay out disproportionately, short easy ones don't.
+ */
 export function metaAward(killed, timeSec) {
-  return Math.floor(killed / CONFIG.META_CREDIT_KILL_DIV + (timeSec / 60) * CONFIG.META_CREDIT_PER_MINUTE);
+  const minutes = timeSec / 60;
+  const difficultyMinutes = minutes + (CONFIG.DIFFICULTY_PER_MINUTE / 2) * minutes * minutes;
+  return Math.floor(killed / CONFIG.META_CREDIT_KILL_DIV + difficultyMinutes * CONFIG.META_CREDIT_PER_MINUTE);
 }
 
 /** One-line summary of all meta upgrades (for the shop sidebar). */
