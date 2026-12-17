@@ -22,12 +22,15 @@ export const CONFIG = {
   GRID_H: 16,
 
   // Map / pathing (issue #35)
-  MIN_PATH_LENGTH: 35,          // every generated route is at least this many tiles
-  // +1 (not the issue's suggested +3) per Board size level: measured over
-  // 4000 buildRoute calls per level, +3/level collapses generation on big
-  // boards (0.4% success at lvl 5, 0.03% at lvl 10 — long routes need dense
-  // lateral weaving that self-intersects), while +1 stays healthy (6-9%) and
-  // keeps the 54-tile fallback map rule-compliant at every level. Tune here.
+  MIN_PATH_LENGTH: 25,          // every generated route is at least this many tiles
+  // +1 (not the issue's suggested +3) per Board size level. Measured over
+  // 200-map sweeps (base board): min 24-26 yields ~2 routes/map on average
+  // (2.04 at 24, 1.98 at 26) — 25 is the sweet spot; min 35 collapsed it to
+  // 1.13. The +1-per-level bonus stays: +3/level collapses generation on big
+  // boards (0.4% route success at lvl 5, 0.03% at lvl 10 — long routes need
+  // dense lateral weaving that self-intersects) and would push the max-level
+  // minimum (55) past the 54-tile fallback map. +1 keeps everything healthy
+  // and rule-compliant. Tune here.
   MIN_PATH_LENGTH_PER_BOARD_LEVEL: 1,
 
   // Game loop
