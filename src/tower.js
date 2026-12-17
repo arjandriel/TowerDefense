@@ -23,6 +23,22 @@ export function normalizeTypeName(name) {
 }
 
 /**
+ * Trace a regular polygon (optionally rotated) onto the path — used for the
+ * per-type tower silhouettes (diamond / hexagon bodies).
+ */
+function polyPath(ctx, cx, cy, r, sides, rot = 0) {
+  ctx.beginPath();
+  for (let i = 0; i < sides; i++) {
+    const a = rot + (i / sides) * Math.PI * 2;
+    const px = cx + Math.cos(a) * r;
+    const py = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
+/**
  * A placed tower. Shooters pick the enemy closest to the base (highest
  * pathIndex) within range and fire projectiles at it. Slow towers apply
  * a slow multiplier to every enemy inside their radius.
@@ -38,6 +54,7 @@ export class Tower {
     this.y = tileY * T + T / 2;
     this.level = 1;
     this.cooldown = 0; // ms until the next shot (shooters only)
+    this.aim = -Math.PI / 2; // barrel angle (radians); visual only, points up by default
   }
 
   /** Stats adjusted for the tower's upgrade level. */
@@ -110,6 +127,7 @@ export class Tower {
     }
     if (!target) return;
 
+    this.aim = Math.atan2(target.y - this.y, target.x - this.x); // barrels track the target
     projectiles.push({
       x: this.x,
       y: this.y,
@@ -124,22 +142,79 @@ export class Tower {
     this.cooldown = 1000 / stats.fireRate;
   }
 
-  /** Draw the tower: colored square with level pips. A slow tower also emits
-   *  a gentle expanding wave ring so its area of effect is visible even
-   *  while it isn't selected. */
+  /**
+   * Draw a tower. Every type gets its own silhouette (issue #2):
+   *  - Gun:    square base + rotating barrel
+   *  - Sniper: diamond base + long thin barrel with a bright muzzle tip
+   *  - Splash: hexagon base + stubby mortar barrel + center dome
+   *  - Slow:   circular base + inner core, plus a gentle expanding wave ring
+   *            so its area of effect is visible even while it isn't selected.
+   * Shooter barrels rotate toward the tower's current target (`aim`); the
+   * angle is visual-only and never persisted. Level pips sit on the bottom
+   * edge of the tile for every type.
+   */
   draw(ctx) {
-    const T = CONFIG.TILE_SIZE;
-    const inset = 5;
-    ctx.fillStyle = this.type.color;
-    ctx.fillRect(this.tileX * T + inset, this.tileY * T + inset, T - inset * 2, T - inset * 2);
+    const cx = this.x;
+    const cy = this.y;
     ctx.lineWidth = 1; // don't inherit a leaked width from splash/frost rings
     ctx.strokeStyle = '#0d1420';
-    ctx.strokeRect(this.tileX * T + inset, this.tileY * T + inset, T - inset * 2, T - inset * 2);
+    ctx.fillStyle = this.type.color;
+
+    // Barrel (shooters): drawn first so the base shape overlaps its root
+    if (this.typeName !== 'slow') {
+      const barrel = {
+        gun:    { len: 15, wid: 5 },
+        sniper: { len: 16, wid: 3 },
+        splash: { len: 13, wid: 7 },
+      }[this.typeName];
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(this.aim);
+      ctx.fillRect(0, -barrel.wid / 2, barrel.len, barrel.wid);
+      ctx.strokeRect(0, -barrel.wid / 2, barrel.len, barrel.wid);
+      if (this.typeName === 'sniper') {
+        ctx.fillStyle = '#eaf6fd'; // bright muzzle tip, matches the projectile streak
+        ctx.fillRect(barrel.len - 2.5, -barrel.wid / 2, 2.5, barrel.wid);
+      }
+      ctx.restore();
+    }
+
+    // Base body per type
+    ctx.fillStyle = this.type.color;
+    if (this.typeName === 'gun') {
+      const inset = 6;
+      ctx.fillRect(cx - 16 + inset, cy - 16 + inset, 32 - inset * 2, 32 - inset * 2);
+      ctx.strokeRect(cx - 16 + inset, cy - 16 + inset, 32 - inset * 2, 32 - inset * 2);
+    } else if (this.typeName === 'sniper') {
+      polyPath(ctx, cx, cy, 11, 4, Math.PI / 4); // diamond
+      ctx.fill();
+      ctx.stroke();
+    } else if (this.typeName === 'splash') {
+      polyPath(ctx, cx, cy, 11, 6, Math.PI / 6); // hexagon
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#c075d8'; // lighter dome, echoes the splash orb
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // slow: circle + inner core
+      ctx.beginPath();
+      ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#bff0c2';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
 
     // Level pips (bottom edge)
     ctx.fillStyle = '#ffffff';
     for (let i = 0; i < this.level; i++) {
-      ctx.fillRect(this.tileX * T + 8 + i * 6, this.tileY * T + T - 8, 4, 3);
+      ctx.fillRect(this.tileX * CONFIG.TILE_SIZE + 8 + i * 6, this.tileY * CONFIG.TILE_SIZE + CONFIG.TILE_SIZE - 8, 4, 3);
     }
 
     // Slow tower: an icy "wave" ping that expands from the tower body to its
