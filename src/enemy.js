@@ -6,11 +6,28 @@ import { CONFIG } from './config.js';
  * baseline HP/speed so scaling stays centralized.
  */
 export const ENEMY_TYPES = {
-  grunt: { hpMul: 1.0, speedMul: 1.0, damage: CONFIG.ENEMY_BASE_DAMAGE },
-  tank:  { hpMul: 4.0, speedMul: 0.5, damage: CONFIG.ENEMY_BASE_DAMAGE * 2 },
-  scout: { hpMul: 0.5, speedMul: 2.0, damage: Math.ceil(CONFIG.ENEMY_BASE_DAMAGE / 2) },
-  swarm: { hpMul: 0.25, speedMul: 1.5, damage: Math.ceil(CONFIG.ENEMY_BASE_DAMAGE / 4) },
+  // `shape` drives the per-type silhouette drawn in Enemy.draw (issue #26):
+  // grunt = circle (baseline), tank = square (blocky), scout = triangle
+  // (points along its route), swarm = diamond.
+  grunt: { hpMul: 1.0, speedMul: 1.0, damage: CONFIG.ENEMY_BASE_DAMAGE, shape: 'circle' },
+  tank:  { hpMul: 4.0, speedMul: 0.5, damage: CONFIG.ENEMY_BASE_DAMAGE * 2, shape: 'square' },
+  scout: { hpMul: 0.5, speedMul: 2.0, damage: Math.ceil(CONFIG.ENEMY_BASE_DAMAGE / 2), shape: 'triangle' },
+  swarm: { hpMul: 0.25, speedMul: 1.5, damage: Math.ceil(CONFIG.ENEMY_BASE_DAMAGE / 4), shape: 'diamond' },
 };
+
+/** Trace a regular polygon (optionally rotated) onto the path — used for the
+ *  per-type enemy silhouettes (square / triangle / diamond bodies). */
+function shapePath(ctx, cx, cy, r, sides, rot = 0) {
+  ctx.beginPath();
+  for (let i = 0; i < sides; i++) {
+    const a = rot + (i / sides) * Math.PI * 2;
+    const px = cx + Math.cos(a) * r;
+    const py = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
 
 /**
  * An enemy walking a path toward the base.
@@ -106,28 +123,56 @@ export class Enemy {
     return false;
   }
 
-  /** Draw the enemy: colored dot + HP bar, pop-in on spawn, white hit flash,
-   *  icy tint + pulsing frost ring while a slow tower is acting on it, and a
-   *  warm tint + flickering flame ring + rising embers while a Pyro tower is
-   *  burning it. */
+  /** Draw the enemy: per-type body shape + HP bar, pop-in on spawn. Status
+   *  tints (white hit flash, icy slow, warm burn) are clipped to the body
+   *  silhouette; the frost/flame rings stay circular auras around it. */
   draw(ctx) {
     const { COLORS: C } = CONFIG;
     const color = C.enemy[this.typeName] || '#cccccc';
 
-    // Body — pops in over the first 150ms after spawning
+    // Body — per-type silhouette (issue #26), popping in over the first
+    // 150ms after spawning. Sizes keep the visual weight comparable to the
+    // old circle (area-matched within ~±20%).
     const pop = Math.min(1, this.age / 150);
     const r = 3 + 7 * pop;
+
+    // Builds the body's path. The body fill AND every status tint (slow /
+    // burn / hit flash) reuse this, so tints never spill outside the
+    // silhouette — a round tint over a square tank used to read as a round
+    // blob. Status RINGS stay circular on purpose: they are auras around
+    // the enemy, not part of its body.
+    const bodyPath = () => {
+      const shape = this.type.shape || 'circle';
+      if (shape === 'square') {
+        const h = r * 0.85;
+        ctx.beginPath();
+        ctx.rect(this.x - h, this.y - h, h * 2, h * 2);
+      } else if (shape === 'diamond') {
+        shapePath(ctx, this.x, this.y, r * 1.1, 4, 0); // vertices at N/E/S/W
+      } else if (shape === 'triangle') {
+        // Scout: the triangle's tip points along the current route segment
+        const T = CONFIG.TILE_SIZE;
+        const nxt = this.path[this.pathIndex];
+        const facing = nxt
+          ? Math.atan2(nxt.y * T + T / 2 - this.y, nxt.x * T + T / 2 - this.x)
+          : 0;
+        shapePath(ctx, this.x, this.y, r * 1.3, 3, facing);
+      } else {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+      }
+    };
+
     ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+    bodyPath();
     ctx.fill();
 
-    // Slow effect: icy tint (stronger the slower) + a pulsing frost ring
+    // Slow effect: icy tint clipped to the body shape (stronger the slower)
+    // + a pulsing frost ring
     if (this.slowMul < 1) {
       const strength = Math.min(1, (1 - this.slowMul) / 0.5); // 0.5 slow => full tint
       ctx.fillStyle = `rgba(140, 200, 255, ${0.4 * strength})`;
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+      bodyPath();
       ctx.fill();
       // While burning too, push the frost ring outward: the flame ring owns
       // the base radius band, so this keeps both status effects visible.
@@ -149,8 +194,7 @@ export class Enemy {
       // Irregular flicker in ~[0,1] from two detuned sine waves
       const flick = 0.5 + 0.3 * Math.sin(t / 80) + 0.2 * Math.sin(t / 53 + 2.1);
       ctx.fillStyle = `rgba(224, 118, 58, ${0.45 * s})`;
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+      bodyPath();
       ctx.fill();
       ctx.strokeStyle = `rgba(255, 170, 80, ${(0.35 + 0.4 * flick) * s})`;
       ctx.lineWidth = 1.5;
@@ -171,11 +215,10 @@ export class Enemy {
       ctx.globalAlpha = 1; // don't leak alpha into later draws
     }
 
-    // Hit flash: brief white overlay right after taking damage
+    // Hit flash: brief white overlay clipped to the body shape
     if (this.flash > 0) {
       ctx.fillStyle = `rgba(255, 255, 255, ${0.55 * this.flash})`;
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+      bodyPath();
       ctx.fill();
     }
 
