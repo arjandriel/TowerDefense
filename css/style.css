@@ -39,6 +39,12 @@ body {
   white-space: pre;
 }
 
+/* Run clock while beating the personal best (issue #13) */
+#hud .rec {
+  color: #5fd068;
+  font-weight: 700;
+}
+
 canvas#game {
   border: 2px solid #2e3d4f;
   border-radius: 0 0 4px 4px;
@@ -156,6 +162,17 @@ canvas#game {
   font-size: 14px;
   white-space: pre-line;
   color: #e8eef5;
+}
+
+/* Personal-best line on the game-over screen (issue #13) */
+.overlay .record {
+  font-size: 13px;
+  font-weight: 700;
+  color: #9fb3c8;
+}
+
+.overlay .record.new {
+  color: #5fd068;
 }
 
 .overlay .award {
