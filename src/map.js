@@ -147,6 +147,7 @@ export function buildRoute(spawn, base, occupied, rng, prog = 0) {
   const BASE_SHARE_RADIUS = 3;
   const MIN_CORNERS = 4;
   const MAX_POINTS = 20;
+  const HOOK_CHANCE = 0.45; // chance the final approach hooks around the base
   const AX = ['x', 'y'];
   const progName = AX[prog];
   const crossName = AX[1 - prog];
@@ -177,10 +178,30 @@ export function buildRoute(spawn, base, occupied, rng, prog = 0) {
   for (let guard = 0; guard < MAX_POINTS; guard++) {
     const last = points[points.length - 1];
 
-    // On the base's progress coordinate: slide to the base's cross
-    // coordinate and we're done.
+    // On the base's progress coordinate: finish the route. Usually a plain
+    // slide to the base's cross coordinate; sometimes (issue #27 follow-up)
+    // a hook around the base instead: step one tile past the base on the
+    // progress axis, cross to a tile short of the base's cross coordinate,
+    // step back — the path curls around the base's side before entering it.
     if (last[progName] === base[progName]) {
       if (last[crossName] === base[crossName]) break;
+      const d = Math.sign(base[crossName] - last[crossName]);
+      const slide = Math.abs(base[crossName] - last[crossName]);
+      const progExtent = prog === 0 ? CONFIG.GRID_W : CONFIG.GRID_H;
+      const pastProg = base[progName] + dirP;
+      const canHook =
+        slide >= 4 && pastProg >= 0 && pastProg < progExtent && rng() < HOOK_CHANCE;
+      if (canHook) {
+        const a = { ...last };
+        a[progName] = pastProg; // step past the base's progress line
+        points.push(a);
+        const b = { ...a };
+        b[crossName] = base[crossName] - d; // cross to a tile short of the base
+        points.push(b);
+        const c = { ...b };
+        c[progName] = base[progName]; // step back onto the base's line
+        points.push(c);
+      }
       points.push({ ...base });
       break;
     }
@@ -266,53 +287,56 @@ export function buildRoute(spawn, base, occupied, rng, prog = 0) {
 }
 
 /**
- * Best-effort map for one flow orientation: `attempts` rounds of base +
- * spawn-slot placement, keeping the attempt with the most routes.
- * `prog` is the progress axis (0 = x → left/right edges, 1 = y → top/bottom).
+ * Best-effort map: `attempts` rounds of random placement, keeping the
+ * attempt with the most routes. The base sits anywhere with a margin and
+ * each spawn is sampled anywhere on the grid, well away from the base —
+ * starts and ends do NOT have to be on edges (issue #27 follow-up). Each
+ * route advances along whichever axis has the larger spawn→base span.
  */
-function generateBestForAxis(rng, prog, maxAttempts) {
+function generateBest(rng, maxAttempts) {
   let best = null;
   let bestCount = 0;
-  const AX = ['x', 'y'];
-  const progName = AX[prog];
-  const crossName = AX[1 - prog];
-  const progMax = prog === 0 ? CONFIG.GRID_W - 1 : CONFIG.GRID_H - 1;
-  const crossExtent = prog === 0 ? CONFIG.GRID_H : CONFIG.GRID_W;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const flip = rng() < 0.5; // spawns on the right/bottom edge instead
-
-    const base = { x: 0, y: 0 };
-    base[progName] = flip ? 0 : progMax;              // base on the far edge
-    base[crossName] = randInt(rng, 2, crossExtent - 3); // with corner margins
+    // Base: anywhere with a 2-tile margin (keeps the convergence zone and
+    // the hook-around approach inside the grid).
+    const base = {
+      x: randInt(rng, 2, CONFIG.GRID_W - 3),
+      y: randInt(rng, 2, CONFIG.GRID_H - 3),
+    };
 
     const pathCount = randInt(rng, 1, 3); // spec: 1 to 3 routes
     const occupied = new Set();
     const spawns = [];
     const paths = [];
 
-    // Candidate spawn positions on the start edge in random order; accepted
-    // spawns stay >= 2 apart (along the edge) so no spawn tile touches
-    // another.
-    const slots = [];
-    for (let v = 1; v <= crossExtent - 2; v++) slots.push(v);
-    for (let i = slots.length - 1; i > 0; i--) { // Fisher-Yates
-      const j = randInt(rng, 0, i);
-      [slots[i], slots[j]] = [slots[j], slots[i]];
-    }
+    for (let n = 0; n < pathCount; n++) {
+      // Sample a spawn: anywhere on the grid, >= 10 tiles (Manhattan) from
+      // the base so routes have room to be serpentine, and >= 2 from the
+      // spawns already accepted so they never touch.
+      let spawn = null;
+      for (let tries = 0; tries < 12 && spawn === null; tries++) {
+        const cand = {
+          x: randInt(rng, 0, CONFIG.GRID_W - 1),
+          y: randInt(rng, 0, CONFIG.GRID_H - 1),
+        };
+        if (Math.abs(cand.x - base.x) + Math.abs(cand.y - base.y) < 10) continue;
+        if (spawns.some((sp) => Math.abs(sp.x - cand.x) + Math.abs(sp.y - cand.y) < 2)) continue;
+        spawn = cand;
+      }
+      if (spawn === null) continue; // no legal spot this round — fewer routes
 
-    for (const sv of slots) {
-      if (spawns.length >= pathCount) break;
-      if (spawns.some((sp) => Math.abs(sp[crossName] - sv) <= 1)) continue; // too close
-      const spawn = { x: 0, y: 0 };
-      spawn[progName] = flip ? progMax : 0; // spawns on the start edge
-      spawn[crossName] = sv;
-      // Retry with fresh dice rolls: one bad draw shouldn't kill the slot.
+      // Advance along whichever axis has the larger span (ties flip a coin).
+      const dx = Math.abs(base.x - spawn.x);
+      const dy = Math.abs(base.y - spawn.y);
+      const prog = dx > dy ? 0 : dx < dy ? 1 : randInt(rng, 0, 1);
+
+      // Retry with fresh dice rolls: one bad draw shouldn't kill the spawn.
       let route = null;
       for (let tries = 0; tries < 8 && route === null; tries++) {
         route = buildRoute(spawn, base, occupied, rng, prog);
       }
-      if (!route) continue; // this slot is blocked — try the next one
+      if (route === null) continue; // this spot is blocked — try another
       spawns.push(spawn);
       paths.push(route.tiles);
       // Spacing: keep spawn tiles away from other routes too.
@@ -331,23 +355,14 @@ function generateBestForAxis(rng, prog, maxAttempts) {
 }
 
 /**
- * Generate a random map: 1-3 serpentine routes between opposite map edges
- * (issue #27). Each orientation (horizontal left↔right, vertical top↔bottom)
- * gets its own attempt budget and its spawns start on either of the two edges;
- * the better of the two orientation winners is chosen at random, so both flow
- * directions stay common even though vertical maps tend to fit more routes.
+ * Generate a random map: 1-3 serpentine routes between random placements —
+ * the base sits anywhere (with margins) and the spawns anywhere far enough
+ * away; they do not need to be on edges (issue #27 + follow-up). Final
+ * approaches sometimes hook around the base instead of sliding straight in.
  * Falls back to a fixed horizontal serpentine if every attempt fails.
  */
 export function generateMap(rng = Math.random, maxAttempts = 50) {
-  // Vertical maps fit more routes per attempt than horizontal ones (the cross
-  // axis is wider: 24 columns vs 16 rows), so a single "best of all attempts"
-  // pool would almost always pick a vertical map. Give each orientation its
-  // own budget instead, then flip a coin between the winners.
-  const bestX = generateBestForAxis(rng, 0, Math.ceil(maxAttempts / 2));
-  const bestY = generateBestForAxis(rng, 1, Math.floor(maxAttempts / 2));
-  let best = null;
-  if (bestX && bestY) best = rng() < 0.5 ? bestX : bestY;
-  else best = bestX || bestY;
+  const best = generateBest(rng, maxAttempts);
 
   // Fallback: a fixed horizontal serpentine (never fails). Its rows (1/7/13)
   // and columns (4/9/14/19/23) are all >= 2 tiles apart, so it satisfies the

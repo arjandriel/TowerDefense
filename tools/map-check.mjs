@@ -46,11 +46,13 @@ const problems = [];
 const fail = (seed, msg) => problems.push(`seed ${seed}: ${msg}`);
 const onEdge = (t) =>
   t.x === 0 || t.y === 0 || t.x === CONFIG.GRID_W - 1 || t.y === CONFIG.GRID_H - 1;
-const edgeOf = (t) =>
-  t.y === 0 ? 'top' : t.y === CONFIG.GRID_H - 1 ? 'bottom' : t.x === 0 ? 'left' : 'right';
+const inMargins = (t) =>
+  t.x >= 2 && t.x <= CONFIG.GRID_W - 3 && t.y >= 2 && t.y <= CONFIG.GRID_H - 3;
 
 let fallbacks = 0;
-const flows = { 'left→right': 0, 'right→left': 0, 'top→bottom': 0, 'bottom→top': 0 };
+let interiorSpawns = 0, edgeSpawns = 0, interiorBases = 0, edgeBases = 0;
+let distSum = 0, spawnCount = 0;
+let hooks = 0, routesChecked = 0;
 const routeCounts = [0, 0, 0, 0];
 let totalLen = 0, totalRoutes = 0;
 
@@ -66,12 +68,20 @@ for (let i = 0; i < count; i++) {
   }
 
   if (spawns.length < 1 || spawns.length > 3) fail(seed, `${spawns.length} spawns (want 1-3)`);
-  if (!onEdge(base)) fail(seed, `base ${base.x},${base.y} not on an edge`);
+  // Placement rules (issue #27 follow-up: anywhere, not edge-locked)
+  if (!inMargins(base)) fail(seed, `base ${base.x},${base.y} outside the 2-tile margins`);
+  if (inMargins(base)) interiorBases++; else edgeBases++;
 
-  // Spawns: on an edge, >= 2 apart
+  // Spawns: in bounds, >= 10 from the base, >= 2 apart
   for (let a = 0; a < spawns.length; a++) {
     const s = spawns[a];
-    if (!onEdge(s)) fail(seed, `spawn ${s.x},${s.y} not on an edge`);
+    if (s.x < 0 || s.y < 0 || s.x >= CONFIG.GRID_W || s.y >= CONFIG.GRID_H) {
+      fail(seed, `spawn ${s.x},${s.y} out of bounds`);
+    }
+    const dist = Math.abs(s.x - base.x) + Math.abs(s.y - base.y);
+    if (dist < 10) fail(seed, `spawn ${s.x},${s.y} only ${dist} from base (< 10)`);
+    distSum += dist; spawnCount++;
+    if (onEdge(s)) edgeSpawns++; else interiorSpawns++;
     for (let b = a + 1; b < spawns.length; b++) {
       const o = spawns[b];
       if (Math.abs(s.x - o.x) + Math.abs(s.y - o.y) < 2) {
@@ -105,16 +115,19 @@ for (let i = 0; i < count; i++) {
         fail(seed, `route ${r} out of bounds at ${t.x},${t.y}`);
       }
     }
+    // Hook statistic: a true hook has its two pre-base excursion tiles
+    // (B and the A→B run) off BOTH the base's row and column; a straight
+    // slide stays on the base's progress line.
+    if (tiles.length >= 5) {
+      routesChecked++;
+      const p3 = tiles[tiles.length - 3];
+      const p4 = tiles[tiles.length - 4];
+      if (p3.x !== base.x && p3.y !== base.y && p4.x !== base.x && p4.y !== base.y) hooks++;
+    }
     totalLen += tiles.length;
     totalRoutes++;
   }
   routeCounts[Math.min(3, paths.length)]++;
-
-  // Flow direction (first route's spawn edge → base edge)
-  if (paths.length > 0) {
-    const label = `${edgeOf(paths[0][0])}→${edgeOf(base)}`;
-    if (label in flows) flows[label]++;
-  }
 
   // Spacing: two 4-adjacent path tiles must belong to the same route AND be
   // consecutive — or touch the base convergence zone (routes may merge there).
@@ -158,7 +171,8 @@ const pct = (n) => `${Math.round((n / count) * 100)}%`;
 console.log(`maps=${count} seeds=${seed0}..${seed0 + count - 1}`);
 console.log(`routes: avg ${(totalRoutes / count).toFixed(2)}/map, avg length ${(totalLen / Math.max(1, totalRoutes)).toFixed(1)} tiles`);
 console.log(`route count distribution: 0:${routeCounts[0]} 1:${routeCounts[1]} 2:${routeCounts[2]} 3:${routeCounts[3]}`);
-console.log(`flows: ${Object.entries(flows).map(([k, v]) => `${k} ${pct(v)}`).join(', ')}`);
+console.log(`placements: spawns interior ${interiorSpawns}/${spawnCount} (edge ${edgeSpawns}), bases interior ${interiorBases}/${count} (edge ${edgeBases}), avg spawn→base dist ${(distSum / Math.max(1, spawnCount)).toFixed(1)}`);
+console.log(`hook-around approaches: ${hooks}/${routesChecked} routes (${Math.round((hooks / Math.max(1, routesChecked)) * 100)}%)`);
 console.log(`fallback maps: ${fallbacks} (${pct(fallbacks)})`);
 if (problems.length) {
   console.log(`\nVIOLATIONS: ${problems.length}`);
