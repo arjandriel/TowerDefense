@@ -82,7 +82,7 @@ The originally proposed `economy.js` was not needed: economy logic lives in
 - HP formula (computed at spawn time): `hp = 20 × typeHpMul × (1 + 0.25 × minutesAlive)^1.5` (keeps getting stronger, no cap).
 - Enemy reaches base → base loses HP equal to the enemy's damage value; enemy is removed.
 - Killing an enemy → award credits: `credits = ceil(baseHp / 10 × (maxHp / baseHp)^0.5)` where `baseHp = 20 × typeHpMul`. The growth exponent (0.5) is **sub-linear** in the time-scaled HP curve, so kills pay out more over time but income falls behind difficulty instead of snowballing it (issue #1; exponent 1.0 would restore the old `ceil(maxHp / 10)` behaviour).
-- Visual feedback: pop-in over the first 150 ms after spawn; brief white hit flash (~120 ms fade) after taking damage; while a slow tower is acting on it, an **icy tint** (strength scales with the slow amount) plus a **pulsing frost ring**; while a Pyro tower is burning it, a **warm orange tint**, a **flickering flame ring** and **rising embers** — the glow lingers ~0.45 s after the enemy leaves the aura.
+- Visual feedback: per-type body shapes (issue #26) — Grunt: circle, Tank: square, Scout: triangle whose tip points along its current route segment, Swarm: diamond; pop-in over the first 150 ms after spawn; brief white hit flash (~120 ms fade) after taking damage; while a slow tower is acting on it, an **icy tint** (strength scales with the slow amount) plus a **pulsing frost ring**; while a Pyro tower is burning it, a **warm orange tint**, a **flickering flame ring** and **rising embers** — the glow lingers ~0.45 s after the enemy leaves the aura.
 
 ## 5. Base
 

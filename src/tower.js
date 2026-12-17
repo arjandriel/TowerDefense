@@ -209,7 +209,7 @@ export class Tower {
       ctx.fillRect(cx - 16 + inset, cy - 16 + inset, 32 - inset * 2, 32 - inset * 2);
       ctx.strokeRect(cx - 16 + inset, cy - 16 + inset, 32 - inset * 2, 32 - inset * 2);
     } else if (this.typeName === 'sniper') {
-      polyPath(ctx, cx, cy, 11, 4, Math.PI / 4); // diamond
+      polyPath(ctx, cx, cy, 11, 4); // diamond — vertices at N/E/S/W (rot 0)
       ctx.fill();
       ctx.stroke();
     } else if (this.typeName === 'splash') {

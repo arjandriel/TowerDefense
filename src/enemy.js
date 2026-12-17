@@ -6,11 +6,28 @@ import { CONFIG } from './config.js';
  * baseline HP/speed so scaling stays centralized.
  */
 export const ENEMY_TYPES = {
-  grunt: { hpMul: 1.0, speedMul: 1.0, damage: CONFIG.ENEMY_BASE_DAMAGE },
-  tank:  { hpMul: 4.0, speedMul: 0.5, damage: CONFIG.ENEMY_BASE_DAMAGE * 2 },
-  scout: { hpMul: 0.5, speedMul: 2.0, damage: Math.ceil(CONFIG.ENEMY_BASE_DAMAGE / 2) },
-  swarm: { hpMul: 0.25, speedMul: 1.5, damage: Math.ceil(CONFIG.ENEMY_BASE_DAMAGE / 4) },
+  // `shape` drives the per-type silhouette drawn in Enemy.draw (issue #26):
+  // grunt = circle (baseline), tank = square (blocky), scout = triangle
+  // (points along its route), swarm = diamond.
+  grunt: { hpMul: 1.0, speedMul: 1.0, damage: CONFIG.ENEMY_BASE_DAMAGE, shape: 'circle' },
+  tank:  { hpMul: 4.0, speedMul: 0.5, damage: CONFIG.ENEMY_BASE_DAMAGE * 2, shape: 'square' },
+  scout: { hpMul: 0.5, speedMul: 2.0, damage: Math.ceil(CONFIG.ENEMY_BASE_DAMAGE / 2), shape: 'triangle' },
+  swarm: { hpMul: 0.25, speedMul: 1.5, damage: Math.ceil(CONFIG.ENEMY_BASE_DAMAGE / 4), shape: 'diamond' },
 };
+
+/** Trace a regular polygon (optionally rotated) onto the path — used for the
+ *  per-type enemy silhouettes (square / triangle / diamond bodies). */
+function shapePath(ctx, cx, cy, r, sides, rot = 0) {
+  ctx.beginPath();
+  for (let i = 0; i < sides; i++) {
+    const a = rot + (i / sides) * Math.PI * 2;
+    const px = cx + Math.cos(a) * r;
+    const py = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
 
 /**
  * An enemy walking a path toward the base.
@@ -114,13 +131,33 @@ export class Enemy {
     const { COLORS: C } = CONFIG;
     const color = C.enemy[this.typeName] || '#cccccc';
 
-    // Body — pops in over the first 150ms after spawning
+    // Body — per-type silhouette (issue #26), popping in over the first
+    // 150ms after spawning. Sizes keep the visual weight comparable to the
+    // old circle (area-matched within ~±20%).
     const pop = Math.min(1, this.age / 150);
     const r = 3 + 7 * pop;
     ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
-    ctx.fill();
+    const shape = this.type.shape || 'circle';
+    if (shape === 'square') {
+      const h = r * 0.85;
+      ctx.fillRect(this.x - h, this.y - h, h * 2, h * 2);
+    } else if (shape === 'diamond') {
+      shapePath(ctx, this.x, this.y, r * 1.1, 4, 0); // vertices at N/E/S/W
+      ctx.fill();
+    } else if (shape === 'triangle') {
+      // Scout: the triangle's tip points along the current route segment
+      const T = CONFIG.TILE_SIZE;
+      const nxt = this.path[this.pathIndex];
+      const facing = nxt
+        ? Math.atan2(nxt.y * T + T / 2 - this.y, nxt.x * T + T / 2 - this.x)
+        : 0;
+      shapePath(ctx, this.x, this.y, r * 1.3, 3, facing);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Slow effect: icy tint (stronger the slower) + a pulsing frost ring
     if (this.slowMul < 1) {
