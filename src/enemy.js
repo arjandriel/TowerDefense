@@ -45,6 +45,19 @@ export class Enemy {
   }
 
   /**
+   * Credits paid when this enemy dies (spec section 4). Grows SUB-LINEARLY
+   * with the time-scaled max HP (issue #1): the exponent dampens the
+   * (1 + 0.25·min)^1.5 HP curve, so late-run income falls behind difficulty
+   * instead of snowballing it. Derived from maxHp, so enemies restored from
+   * a save pay out correctly too.
+   */
+  get reward() {
+    const baseHp = CONFIG.ENEMY_HP * this.type.hpMul;
+    const growth = Math.pow(this.maxHp / baseHp, CONFIG.CREDIT_REWARD_EXP);
+    return Math.ceil((baseHp / CONFIG.CREDIT_PER_KILL_DIV) * growth);
+  }
+
+  /**
    * Move toward the next tile. Returns true when the enemy just reached
    * the base (caller should apply damage and remove it).
    */

@@ -186,7 +186,7 @@ function simulate(seed, policy = 'spammer') {
 
     state.enemies = state.enemies.filter((enemy) => {
       if (enemy.hp <= 0) {
-        state.credits += Math.ceil(enemy.maxHp / CONFIG.CREDIT_PER_KILL_DIV);
+        state.credits += enemy.reward; // same formula as main.js
         state.enemiesKilled++;
         return false;
       }
