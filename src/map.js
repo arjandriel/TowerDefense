@@ -112,8 +112,13 @@ function countCorners(points) {
 
 /**
  * Generate a route from spawn to base as a SERPENTINE: strictly alternating
- * horizontal and vertical segments of meaningful length, so every route gets
- * real corners instead of one long straight shot.
+ * segments along the route's progress axis and the cross axis, so every
+ * route gets real corners instead of one long straight shot.
+ *
+ * `prog` is the axis the route advances along (0 = x, 1 = y — issue #27:
+ * routes may flow left↔right or top↔bottom; the other axis is used for the
+ * jitter). All guarantees below are coordinate-agnostic and hold for any
+ * prog/direction combination.
  *
  * Guarantees:
  *  - Minimum 4 corners per route (MIN_CORNERS); routes with fewer are
@@ -127,21 +132,25 @@ function countCorners(points) {
  *  - No self-intersection and no overlap with other routes.
  *
  * Segment rules that make the serpentine work:
- *  - Horizontal runs are 4-8 tiles long and never pass the base column, so
- *    columns never repeat within a route.
- *  - Vertical runs jump 2-4 rows, so runs never stack back-to-back and every
- *    H->V / V->H transition is a genuine corner.
+ *  - Progress runs are 4-8 tiles and never pass the base's coordinate on the
+ *    progress axis, so progress lines never repeat within a route.
+ *  - Cross-axis jitter is 2-4 tiles, so runs never stack back-to-back and
+ *    every progress↔jitter transition is a genuine corner.
  *  - Runs stay compact (routes average ~30 tiles) so three routes can fit
- *    on the 24x16 grid while honoring the spacing guarantee.
- *  - On the base column the route only slides toward the base row, ending
- *    exactly at the base tile.
+ *    on the grid while honoring the spacing guarantee.
+ *  - On the base's progress coordinate the route only slides toward the base
+ *    on the cross axis, ending exactly at the base tile.
  *
  * Returns { tiles } or null if the route is invalid/degenerate (caller retries).
  */
-export function buildRoute(spawn, base, occupied, rng) {
+export function buildRoute(spawn, base, occupied, rng, prog = 0) {
   const BASE_SHARE_RADIUS = 3;
   const MIN_CORNERS = 4;
   const MAX_POINTS = 20;
+  const AX = ['x', 'y'];
+  const progName = AX[prog];
+  const crossName = AX[1 - prog];
+  const crossExtent = prog === 0 ? CONFIG.GRID_H : CONFIG.GRID_W;
   const nearBase = (t) =>
     Math.abs(t.x - base.x) + Math.abs(t.y - base.y) <= BASE_SHARE_RADIUS;
   const key = (t) => `${t.x},${t.y}`;
@@ -158,25 +167,31 @@ export function buildRoute(spawn, base, occupied, rng) {
     if (occupied.has(key(n))) return null;
   }
 
+  // Progress direction along the route axis: from spawn toward base
+  // (negative for right→left / bottom→top flows).
+  const dirP = Math.sign(base[progName] - spawn[progName]) || 1;
+
   const points = [{ ...spawn }];
-  let dir = rng() < 0.5 ? 'H' : 'V'; // alternate directions from here on
+  let alongProg = rng() < 0.5; // first segment random, then strictly alternate
 
   for (let guard = 0; guard < MAX_POINTS; guard++) {
     const last = points[points.length - 1];
 
-    // On the base column: slide straight to the base row and we're done.
-    if (last.x === base.x) {
-      if (last.y === base.y) break;
+    // On the base's progress coordinate: slide to the base's cross
+    // coordinate and we're done.
+    if (last[progName] === base[progName]) {
+      if (last[crossName] === base[crossName]) break;
       points.push({ ...base });
       break;
     }
 
-    if (dir === 'H') {
-      const room = base.x - last.x; // never advance past the base column
+    if (alongProg) {
+      const room = (base[progName] - last[progName]) * dirP; // never advance past the base
       if (room >= 4) {
         const len = randInt(rng, 4, Math.min(8, room));
-        points.push({ x: last.x + len, y: last.y });
-        dir = 'V';
+        const np = { ...last };
+        np[progName] = last[progName] + len * dirP;
+        points.push(np);
       } else if (countCorners(points) >= MIN_CORNERS) {
         // Too little room left for a proper run: finish with a short
         // approach to the base (only legal once we have enough corners).
@@ -185,17 +200,20 @@ export function buildRoute(spawn, base, occupied, rng) {
       } else {
         return null; // can't reach 4+ corners this way — retry
       }
+      alongProg = false;
     } else {
-      // Vertical jitter: 2-4 rows, so runs never stack back-to-back and
+      // Cross-axis jitter: 2-4 tiles, so runs never stack back-to-back and
       // routes stay compact.
-      const dy = randInt(rng, 2, 4) * (rng() < 0.5 ? -1 : 1);
-      let targetY = last.y + dy;
-      if (targetY < 1 || targetY > CONFIG.GRID_H - 2) {
-        targetY = last.y - dy; // flip direction
-        if (targetY < 1 || targetY > CONFIG.GRID_H - 2) return null;
+      const d = randInt(rng, 2, 4) * (rng() < 0.5 ? -1 : 1);
+      let target = last[crossName] + d;
+      if (target < 1 || target > crossExtent - 2) {
+        target = last[crossName] - d; // flip direction
+        if (target < 1 || target > crossExtent - 2) return null;
       }
-      points.push({ x: last.x, y: targetY });
-      dir = 'H';
+      const np = { ...last };
+      np[crossName] = target;
+      points.push(np);
+      alongProg = true;
     }
   }
 
@@ -248,42 +266,53 @@ export function buildRoute(spawn, base, occupied, rng) {
 }
 
 /**
- * Generate a random map: 1-3 serpentine routes from left-edge spawns to a
- * base on the right side. Each attempt rerolls the base and walks the spawn
- * rows in random order, skipping rows that don't work instead of aborting;
- * the best attempt (most routes) wins. Falls back to a fixed serpentine if
- * every attempt fails.
+ * Best-effort map for one flow orientation: `attempts` rounds of base +
+ * spawn-slot placement, keeping the attempt with the most routes.
+ * `prog` is the progress axis (0 = x → left/right edges, 1 = y → top/bottom).
  */
-export function generateMap(rng = Math.random, maxAttempts = 50) {
+function generateBestForAxis(rng, prog, maxAttempts) {
   let best = null;
   let bestCount = 0;
+  const AX = ['x', 'y'];
+  const progName = AX[prog];
+  const crossName = AX[1 - prog];
+  const progMax = prog === 0 ? CONFIG.GRID_W - 1 : CONFIG.GRID_H - 1;
+  const crossExtent = prog === 0 ? CONFIG.GRID_H : CONFIG.GRID_W;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const base = { x: CONFIG.GRID_W - 1, y: randInt(rng, 2, CONFIG.GRID_H - 3) };
+    const flip = rng() < 0.5; // spawns on the right/bottom edge instead
+
+    const base = { x: 0, y: 0 };
+    base[progName] = flip ? 0 : progMax;              // base on the far edge
+    base[crossName] = randInt(rng, 2, crossExtent - 3); // with corner margins
+
     const pathCount = randInt(rng, 1, 3); // spec: 1 to 3 routes
     const occupied = new Set();
     const spawns = [];
     const paths = [];
 
-    // Candidate spawn rows on the left edge in random order; accepted
-    // spawns stay >= 2 rows apart so no spawn tile touches another.
-    const rows = [];
-    for (let y = 1; y <= CONFIG.GRID_H - 2; y++) rows.push(y);
-    for (let i = rows.length - 1; i > 0; i--) { // Fisher-Yates
+    // Candidate spawn positions on the start edge in random order; accepted
+    // spawns stay >= 2 apart (along the edge) so no spawn tile touches
+    // another.
+    const slots = [];
+    for (let v = 1; v <= crossExtent - 2; v++) slots.push(v);
+    for (let i = slots.length - 1; i > 0; i--) { // Fisher-Yates
       const j = randInt(rng, 0, i);
-      [rows[i], rows[j]] = [rows[j], rows[i]];
+      [slots[i], slots[j]] = [slots[j], slots[i]];
     }
 
-    for (const sy of rows) {
+    for (const sv of slots) {
       if (spawns.length >= pathCount) break;
-      if (spawns.some((s) => Math.abs(s.y - sy) <= 1)) continue; // too close
-      const spawn = { x: 0, y: sy };
-      // Retry with fresh dice rolls: one bad draw shouldn't kill the row.
+      if (spawns.some((sp) => Math.abs(sp[crossName] - sv) <= 1)) continue; // too close
+      const spawn = { x: 0, y: 0 };
+      spawn[progName] = flip ? progMax : 0; // spawns on the start edge
+      spawn[crossName] = sv;
+      // Retry with fresh dice rolls: one bad draw shouldn't kill the slot.
       let route = null;
       for (let tries = 0; tries < 8 && route === null; tries++) {
-        route = buildRoute(spawn, base, occupied, rng);
+        route = buildRoute(spawn, base, occupied, rng, prog);
       }
-      if (!route) continue; // this row is blocked — try the next one
+      if (!route) continue; // this slot is blocked — try the next one
       spawns.push(spawn);
       paths.push(route.tiles);
       // Spacing: keep spawn tiles away from other routes too.
@@ -298,9 +327,30 @@ export function generateMap(rng = Math.random, maxAttempts = 50) {
       if (paths.length === 3) break; // best possible
     }
   }
+  return best;
+}
 
-  // Fallback: a fixed serpentine (never fails). Its rows (1/7/13) and
-  // columns (4/9/14/19/23) are all >= 2 tiles apart, so it satisfies the
+/**
+ * Generate a random map: 1-3 serpentine routes between opposite map edges
+ * (issue #27). Each orientation (horizontal left↔right, vertical top↔bottom)
+ * gets its own attempt budget and its spawns start on either of the two edges;
+ * the better of the two orientation winners is chosen at random, so both flow
+ * directions stay common even though vertical maps tend to fit more routes.
+ * Falls back to a fixed horizontal serpentine if every attempt fails.
+ */
+export function generateMap(rng = Math.random, maxAttempts = 50) {
+  // Vertical maps fit more routes per attempt than horizontal ones (the cross
+  // axis is wider: 24 columns vs 16 rows), so a single "best of all attempts"
+  // pool would almost always pick a vertical map. Give each orientation its
+  // own budget instead, then flip a coin between the winners.
+  const bestX = generateBestForAxis(rng, 0, Math.ceil(maxAttempts / 2));
+  const bestY = generateBestForAxis(rng, 1, Math.floor(maxAttempts / 2));
+  let best = null;
+  if (bestX && bestY) best = rng() < 0.5 ? bestX : bestY;
+  else best = bestX || bestY;
+
+  // Fallback: a fixed horizontal serpentine (never fails). Its rows (1/7/13)
+  // and columns (4/9/14/19/23) are all >= 2 tiles apart, so it satisfies the
   // spacing rules by construction, and it has 9 corners.
   if (!best) {
     const base = { x: CONFIG.GRID_W - 1, y: Math.floor(CONFIG.GRID_H / 2) };

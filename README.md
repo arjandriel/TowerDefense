@@ -103,6 +103,7 @@ TowerDefense/
     resume.js        # continue / new-run overlay
   tools/
     balance-sim.mjs  # headless balance simulation
+    map-check.mjs    # map generator invariant checker
   docs/
     tower-defense-spec.md   # full game specification
 ```
@@ -113,9 +114,10 @@ All game modules are DOM-free and importable in Node, which is what makes the he
 
 ```sh
 node tools/balance-sim.mjs   # headless balance check (gun-spam bot median ~6.4 min survival)
+node tools/map-check.mjs     # map generator invariant checker (routes, spacing, corners, edge flows)
 ```
 
-Re-run the sim after any change to `src/config.js` — all difficulty and economy numbers in it are sim-verified.
+Re-run the sim after any change to `src/config.js`, and `map-check` after any change to `src/map.js` — the numbers and generator guarantees are tool-verified.
 
 ## Docs
 

@@ -81,7 +81,7 @@ function isValidSave(obj) {
   if (!map || !Array.isArray(map.paths) || map.paths.length === 0) return false;
   if (!Array.isArray(map.spawns) || map.spawns.length === 0) return false;
   if (map.spawns.length > map.paths.length) return false;
-  if (!map.base || !inBounds(map.base) || map.base.x !== CONFIG.GRID_W - 1) return false;
+  if (!map.base || !inBounds(map.base)) return false; // base may sit on any edge (issue #27)
 
   for (const p of map.paths) {
     if (!Array.isArray(p) || p.length === 0) return false;
