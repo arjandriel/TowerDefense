@@ -40,6 +40,19 @@ function baseHpColor(frac) {
   return BASE_HP_STOPS[BASE_HP_STOPS.length - 1].hex;
 }
 
+/** Trace a regular polygon onto the path (the base "keep" shape, issue #36). */
+function polyPath(ctx, cx, cy, r, sides, rot = 0) {
+  ctx.beginPath();
+  for (let i = 0; i < sides; i++) {
+    const a = rot + (i / sides) * Math.PI * 2;
+    const px = cx + Math.cos(a) * r;
+    const py = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
 /**
  * The map: a GRID_W x GRID_H grid of tiles.
  * Holds spawns (1-3), the base tile, and each path as an ordered list of
@@ -94,8 +107,22 @@ export class GameMap {
           ctx.fillStyle = C.spawn;
           ctx.fillRect(x * T, y * T, T, T);
         } else if (kind === TILE.BASE) {
+          // The base is a shaped "keep" — a flat-top octagon with an inner
+          // ring — instead of a flat box (issue #36). The octagon was chosen
+          // because every other regular shape is already used by a tower or
+          // enemy (square/diamond/hexagon/circle/triangle). The fill still
+          // tracks the base's remaining HP (issue #33).
+          const cx = x * T + T / 2;
+          const cy = y * T + T / 2;
           ctx.fillStyle = baseHpColor(baseHpFrac);
-          ctx.fillRect(x * T, y * T, T, T);
+          polyPath(ctx, cx, cy, T / 2 - 2, 8, Math.PI / 8);
+          ctx.fill();
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = '#0d1420';
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(13, 20, 32, 0.45)';
+          polyPath(ctx, cx, cy, T / 2 - 8, 8, Math.PI / 8);
+          ctx.stroke();
         }
         // Faint grid lines. Explicit 1px: the canvas context keeps lineWidth
         // between frames, so splash/frost rings would otherwise thicken these.
