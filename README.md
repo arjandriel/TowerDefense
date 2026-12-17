@@ -78,7 +78,7 @@ TowerDefense/
   index.html
   css/style.css
   src/
-    main.js          # bootstrap, game loop, input, canvas HUD
+    main.js          # bootstrap, game loop, input, HUD strip sync
     config.js        # all tuning constants (single source of truth)
     map.js           # procedural map generation + rendering
     enemy.js         # enemy types, movement, rendering (frost/hit flash)

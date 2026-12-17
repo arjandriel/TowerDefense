@@ -19,9 +19,29 @@ body {
   align-items: flex-start;
 }
 
+/* Game column: HUD strip + canvas share one framed column (issue #10: the
+   HUD used to be painted onto the canvas, covering the top grid row). */
+
+#gamecol {
+  display: flex;
+  flex-direction: column;
+}
+
+#hud {
+  background: #0d1420;
+  color: #e8eef5;
+  font: 12px monospace;
+  line-height: 14px;
+  padding: 5px 8px;
+  border: 2px solid #2e3d4f;
+  border-bottom: none;
+  border-radius: 4px 4px 0 0;
+  white-space: pre;
+}
+
 canvas#game {
   border: 2px solid #2e3d4f;
-  border-radius: 4px;
+  border-radius: 0 0 4px 4px;
   image-rendering: pixelated;
 }
 
