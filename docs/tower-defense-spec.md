@@ -107,7 +107,7 @@ Purchaseable tower types (drawn as distinct canvas shapes; shop order = number k
 
 - **Upgrade scaling** (levels 1–3), applied live: damage ×(1 + 0.25·(lvl−1)), fire rate ×(1 + 0.2·(lvl−1)), range ×(1 + 0.1·(lvl−1)), splash radius ×(1 + 0.25·(lvl−1)); slow strength drops 0.1 per level (0.5 → 0.4 → 0.3, floor 0.25), slow radius ×(1 + 0.1·(lvl−1)).
 - **Upgrade cost:** `round(cost × 0.6 × currentLevel)` (Gun: 30 cr, then 60 cr). Max level 3.
-- **Placement:** select a type (shop button or keys 1–4) → click an empty buildable tile. The placed tower is **auto-selected**, so the upgrade/sell panel and its range ring appear immediately. Towers can't sit on paths.
+- **Placement:** select a type (shop button or keys 1–4) → click an empty buildable tile. While a type is selected, hovering the map shows a **ghost preview**: the tower drawn semi-transparent on the hovered tile plus the range ring it would cover (issue #5) — white/normal when the tile is buildable and affordable, a red tile wash + red ring otherwise. The placed tower is **auto-selected**, so the upgrade/sell panel and its range ring appear immediately. Towers can't sit on paths.
 - **Selling:** right-click a tower (or use the panel's Sell button) for 60% of invested cost (base cost + all upgrade costs paid so far).
 - **Shapes:** every type has its own silhouette — Gun: square base, Sniper: diamond, Splash: hexagon with a lighter center dome, Slow: circle with an inner core. Shooter barrels rotate toward the tower's current target (visual only; the aim angle defaults to "up" after a save/load).
 - **Targeting:** shooters pick the enemy with the highest `pathIndex` in range — i.e. the one closest to the base — and fire projectiles at 250 px/s. Each shooter's projectile is visually distinct: the gun fires amber tracers with a short fading trail, the sniper a long thin blue streak with a bright head, the splash a purple orb with a pulsing glow (the Slow tower fires nothing). Bullet size scales with the firing tower's level (×1.0 / ×1.25 / ×1.5 at levels 1–3).
@@ -157,6 +157,7 @@ Two currencies:
 - **Base HP bar** bottom-left of the canvas with a numeric readout; a placement hint line sits just above it.
 - **Shop sidebar (right):** credits, meta-credits balance, and a live "This run: +N meta-credits earned" projection of the game-over award; tower buttons with costs (keys 1–4); selected-tower panel (live stats, Upgrade/Sell with costs); global upgrades (Income, Repair); New map (`R`) and Sound (`M`) buttons; controls hint.
 - **Kill floaters:** "+N cr" text drifts up and fades out (~0.9 s) on every kill.
+- **Placement preview:** while a tower type is selected, the hovered tile shows a semi-transparent ghost of the tower with its range ring (red when the tile isn't buildable/affordable).
 - **Game over screen:** stats + meta-credit award + meta shop + "New run" button.
 - **Resume screen:** saved-run summary (time/kills/credits/routes) + "Continue run" / "Start new run".
 - **Controls:** `1–4` select/toggle tower type, click a free tile to place, click a tower to select it (range ring + shop panel; toggles off on second click), right-click a tower to sell, `Esc` cancels placement and selection, `M` toggles sound (persisted across sessions), `R` restarts (asks for confirmation if a run is active and older than 1 s).

@@ -23,6 +23,7 @@ python -m http.server 8765
 | Input | Action |
 |---|---|
 | `1`–`4` | Select tower type (Gun / Sniper / Splash / Slow) |
+| Hover map while placing | Ghost preview of the tower + its range on the hovered tile (red when not placeable) |
 | Click free tile | Place the selected tower (it's auto-selected for upgrade/sell) |
 | Click a tower | Select it — shows stats + range ring; second click deselects |
 | Right-click a tower | Sell it (60% refund) |
