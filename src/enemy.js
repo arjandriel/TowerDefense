@@ -123,10 +123,9 @@ export class Enemy {
     return false;
   }
 
-  /** Draw the enemy: colored dot + HP bar, pop-in on spawn, white hit flash,
-   *  icy tint + pulsing frost ring while a slow tower is acting on it, and a
-   *  warm tint + flickering flame ring + rising embers while a Pyro tower is
-   *  burning it. */
+  /** Draw the enemy: per-type body shape + HP bar, pop-in on spawn. Status
+   *  tints (white hit flash, icy slow, warm burn) are clipped to the body
+   *  silhouette; the frost/flame rings stay circular auras around it. */
   draw(ctx) {
     const { COLORS: C } = CONFIG;
     const color = C.enemy[this.typeName] || '#cccccc';
@@ -136,35 +135,44 @@ export class Enemy {
     // old circle (area-matched within ~±20%).
     const pop = Math.min(1, this.age / 150);
     const r = 3 + 7 * pop;
-    ctx.fillStyle = color;
-    const shape = this.type.shape || 'circle';
-    if (shape === 'square') {
-      const h = r * 0.85;
-      ctx.fillRect(this.x - h, this.y - h, h * 2, h * 2);
-    } else if (shape === 'diamond') {
-      shapePath(ctx, this.x, this.y, r * 1.1, 4, 0); // vertices at N/E/S/W
-      ctx.fill();
-    } else if (shape === 'triangle') {
-      // Scout: the triangle's tip points along the current route segment
-      const T = CONFIG.TILE_SIZE;
-      const nxt = this.path[this.pathIndex];
-      const facing = nxt
-        ? Math.atan2(nxt.y * T + T / 2 - this.y, nxt.x * T + T / 2 - this.x)
-        : 0;
-      shapePath(ctx, this.x, this.y, r * 1.3, 3, facing);
-      ctx.fill();
-    } else {
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
 
-    // Slow effect: icy tint (stronger the slower) + a pulsing frost ring
+    // Builds the body's path. The body fill AND every status tint (slow /
+    // burn / hit flash) reuse this, so tints never spill outside the
+    // silhouette — a round tint over a square tank used to read as a round
+    // blob. Status RINGS stay circular on purpose: they are auras around
+    // the enemy, not part of its body.
+    const bodyPath = () => {
+      const shape = this.type.shape || 'circle';
+      if (shape === 'square') {
+        const h = r * 0.85;
+        ctx.beginPath();
+        ctx.rect(this.x - h, this.y - h, h * 2, h * 2);
+      } else if (shape === 'diamond') {
+        shapePath(ctx, this.x, this.y, r * 1.1, 4, 0); // vertices at N/E/S/W
+      } else if (shape === 'triangle') {
+        // Scout: the triangle's tip points along the current route segment
+        const T = CONFIG.TILE_SIZE;
+        const nxt = this.path[this.pathIndex];
+        const facing = nxt
+          ? Math.atan2(nxt.y * T + T / 2 - this.y, nxt.x * T + T / 2 - this.x)
+          : 0;
+        shapePath(ctx, this.x, this.y, r * 1.3, 3, facing);
+      } else {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+      }
+    };
+
+    ctx.fillStyle = color;
+    bodyPath();
+    ctx.fill();
+
+    // Slow effect: icy tint clipped to the body shape (stronger the slower)
+    // + a pulsing frost ring
     if (this.slowMul < 1) {
       const strength = Math.min(1, (1 - this.slowMul) / 0.5); // 0.5 slow => full tint
       ctx.fillStyle = `rgba(140, 200, 255, ${0.4 * strength})`;
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+      bodyPath();
       ctx.fill();
       // While burning too, push the frost ring outward: the flame ring owns
       // the base radius band, so this keeps both status effects visible.
@@ -186,8 +194,7 @@ export class Enemy {
       // Irregular flicker in ~[0,1] from two detuned sine waves
       const flick = 0.5 + 0.3 * Math.sin(t / 80) + 0.2 * Math.sin(t / 53 + 2.1);
       ctx.fillStyle = `rgba(224, 118, 58, ${0.45 * s})`;
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+      bodyPath();
       ctx.fill();
       ctx.strokeStyle = `rgba(255, 170, 80, ${(0.35 + 0.4 * flick) * s})`;
       ctx.lineWidth = 1.5;
@@ -208,11 +215,10 @@ export class Enemy {
       ctx.globalAlpha = 1; // don't leak alpha into later draws
     }
 
-    // Hit flash: brief white overlay right after taking damage
+    // Hit flash: brief white overlay clipped to the body shape
     if (this.flash > 0) {
       ctx.fillStyle = `rgba(255, 255, 255, ${0.55 * this.flash})`;
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+      bodyPath();
       ctx.fill();
     }
 
