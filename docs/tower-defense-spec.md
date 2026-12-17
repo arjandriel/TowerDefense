@@ -84,7 +84,7 @@ The originally proposed `economy.js` was not needed: economy logic lives in
 - HP formula (computed at spawn time): `hp = 20 × typeHpMul × (1 + 0.25 × minutesAlive)^1.5` (keeps getting stronger, no cap).
 - Enemy reaches base → base loses HP equal to the enemy's damage value; enemy is removed.
 - Killing an enemy → award credits: `credits = ceil(baseHp / 10 × (maxHp / baseHp)^0.5)` where `baseHp = 20 × typeHpMul`. The growth exponent (0.5) is **sub-linear** in the time-scaled HP curve, so kills pay out more over time but income falls behind difficulty instead of snowballing it (issue #1; exponent 1.0 would restore the old `ceil(maxHp / 10)` behaviour).
-- Visual feedback: per-type body shapes (issue #26) — Grunt: circle, Tank: square, Scout: triangle whose tip points along its current route segment, Swarm: diamond; pop-in over the first 150 ms after spawn; brief white hit flash (~120 ms fade) after taking damage; while a slow tower is acting on it, an **icy tint** (strength scales with the slow amount) plus a **pulsing frost ring**; while a Pyro tower is burning it, a **warm orange tint**, a **flickering flame ring** and **rising embers** — the glow lingers ~0.45 s after the enemy leaves the aura.
+- Visual feedback: per-type body shapes (issue #26) — Grunt: circle, Tank: square, Scout: triangle whose tip points along its current route segment, Swarm: diamond; pop-in over the first 150 ms after spawn; brief white hit flash (~120 ms fade) after taking damage; while a slow tower is acting on it, an **icy tint** (strength scales with the slow amount) plus a **pulsing frost ring**; while a Pyro tower is burning it, a **warm orange tint**, a **flickering flame ring** and **rising embers** — the glow lingers ~0.45 s after the enemy leaves the aura; venom poison adds a **green tint that strengthens with the stack count** plus **rising bubbles**; a Concussion shockwave leaves **dizzy stars circling above the head** while the enemy is stunned (it stops moving, and gets slid backwards along its heading during the knockback).
 
 ## 5. Base
 
@@ -94,7 +94,7 @@ The originally proposed `economy.js` was not needed: economy logic lives in
 
 ## 6. Towers
 
-Purchaseable tower types (drawn as distinct canvas shapes; shop order = number keys 1–4, plus 5 for Pyro once unlocked):
+Purchaseable tower types (drawn as distinct canvas shapes; number keys map onto the visible towers, up to 8):
 
 | Tower | Cost | Behavior |
 |---|---|---|
@@ -103,6 +103,9 @@ Purchaseable tower types (drawn as distinct canvas shapes; shop order = number k
 | Splash | 100 | Area damage around hit point, with an expanding splash-ring visual |
 | Slow | 80 | No damage; slows enemies in radius; emits a pulsing **wave ring** (icy-blue ping expanding to its full radius, repeating) so its area of effect is visible even when the tower isn't selected |
 | Pyro | 150 | Burn aura (issue #14): continuous 12 dps to **every** enemy in radius, no projectiles; hot-orange pulse ring shows the aura, and burning enemies get the flame treatment (tint + flickering ring + embers, see section 4); unlocked once via the "Pyro tower" meta upgrade (250 mc) |
+| Tesla | 150 | Chain lightning: 12 dmg at 1/s, range ~3 tiles; on impact the bolt **arcs to the nearest not-already-zapped enemy within 90px for 70% damage per jump, up to 3 targets**; jagged flickering arc visuals |
+| Concussion | 175 | Hard control: every 3s a shockwave **stuns enemies 0.75s and knocks them back ~1 tile** along their heading (no damage); only pulses when something is in range; expanding white shockwave visual |
+| Venom | 140 | 4 dmg at 0.8/s, range ~3.5 tiles; hits stack **poison: up to 5 stacks × 4 dps for 3s** (timer refreshes per hit) — damage-per-second ticks live in enemy.js, so poison keeps ticking after the enemy leaves range |
 
 > The Slow tower was called **Field** in early milestones. Saves written
 > before the rename are migrated on load (`normalizeTypeName()` maps
@@ -112,8 +115,8 @@ Purchaseable tower types (drawn as distinct canvas shapes; shop order = number k
 - **Upgrade cost:** `round(cost × 0.6 × currentLevel)` (Gun: 30 cr, then 60 cr). Max level 3.
 - **Placement:** select a type (shop button or keys 1–4) → click an empty buildable tile. While a type is selected, hovering the map shows a **ghost preview**: the tower drawn semi-transparent on the hovered tile plus the range ring it would cover (issue #5) — white/normal when the tile is buildable and affordable, a red tile wash + red ring otherwise; the sidebar panel shows the type's cost and stats before you build (issue #32). The placed tower is **auto-selected**, so the upgrade/sell panel and its range ring appear immediately. Towers can't sit on paths.
 - **Selling:** right-click a tower (or use the panel's Sell button) for 60% of invested cost (base cost + all upgrade costs paid so far).
-- **Shapes:** every type has its own silhouette — Gun: square base, Sniper: diamond, Splash: hexagon with a lighter center dome, Slow: circle with an inner core, Pyro: upward triangle with a hot core. Shooter barrels rotate toward the tower's current target (visual only; the aim angle defaults to "up" after a save/load).
-- **Targeting:** shooters pick the enemy with the highest `pathIndex` in range — i.e. the one closest to the base — and fire projectiles at 250 px/s. Slow and Pyro towers instead affect everything inside their radius each tick (no projectiles). Each shooter's projectile is visually distinct: the gun fires amber tracers with a short fading trail, the sniper a long thin blue streak with a bright head, the splash a purple orb with a pulsing glow. Bullet size scales with the firing tower's level (×1.0 / ×1.25 / ×1.5 at levels 1–3).
+- **Shapes:** every type has its own silhouette — Gun: square base, Sniper: diamond, Splash: hexagon with a lighter center dome, Slow: circle with an inner core, Pyro: upward triangle with a hot core, Tesla: pentagon with a bright core, Concussion: five-point star with a hub, Venom: droplet with a bright core. Shooter barrels rotate toward the tower's current target (visual only; the aim angle defaults to "up" after a save/load).
+- **Targeting:** shooters pick the enemy with the highest `pathIndex` in range — i.e. the one closest to the base — and fire projectiles at 250 px/s (Tesla bolts fly at 400 px/s and chain on impact). Slow, Pyro and Concussion instead affect everything inside their radius each tick / per pulse (no projectiles). Each shooter's projectile is visually distinct: the gun fires amber tracers with a short fading trail, the sniper a long thin blue streak with a bright head, the splash a purple orb with a pulsing glow, Tesla a shimmering pale-blue spark that leaves jagged arcs between chained enemies, venom a wobbling green blob. Bullet size scales with the firing tower's level (×1.0 / ×1.25 / ×1.5 at levels 1–3).
 
 ## 7. Economy & Upgrades
 
@@ -141,10 +144,13 @@ Two currencies:
   | Sniper optics | +10% sniper range | 5 |
   | Splash payload | +15% splash AoE radius | 5 |
   | Frost focus | +10% slow radius | 5 |
+  | Tesla chaining | +1 chain target (flat; 3 → 8 at max) | 5 |
+  | Stun focus | +10% Concussion stun duration | 5 |
+  | Venom potency | +10% venom dps per stack | 5 |
   | Board size | +1 tile board width & height per level (grid grows 24×16 → 34×26; also +1 minimum route length — see section 3) | 10 |
   | Pyro tower | Unlocks the Pyro burn tower (issue #14) | 1 |
 
-  The per-tower mastery upgrades (issue #14) multiply on top of the tower's own upgrade-level scaling in `Tower.effectiveStats()` (linear in level, like tower damage); the unlock marks a tower type as available in the shop and on the number keys.
+  The per-tower mastery upgrades (issue #14) stack on top of the tower's own upgrade-level scaling in `Tower.effectiveStats()` — multiplicative (`masteryMul`) for stat bonuses, or flat/additive (`masteryAdd`, `flat: true` entries) for whole-unit counts like Tesla chain targets. Unlocks mark a tower type as available in the shop and on the number keys.
 
 ## 8. Difficulty Scaling
 
@@ -166,13 +172,13 @@ Two currencies:
 
 - **HUD strip (DOM, directly above the canvas — issue #10):** `mm:ss · diff ×N.NN · kills · leaks · alive · income +N/s`, plus a `first enemy in Ns` countdown during the setup delay (issue #21). It used to be painted onto the top 24 px of the canvas, which covered the top grid row; it now lives in its own styled strip so the full grid is always visible. While the live run beats the previous best time, the clock turns green and a `★ record` marker appears (issue #13).
 - **Base HP bar** bottom-left of the canvas with a numeric readout; a placement hint line sits just above it.
-- **Shop sidebar (right):** credits, gem balance, a live "This run: +N gems earned" projection of the game-over award, and the personal best run line (time · kills, issue #13); tower buttons with costs (keys 1–4, plus Pyro on key 5 once unlocked — its button stays hidden until then, issue #14) — unaffordable costs render red and the button disables, but the *selected* type's button always stays clickable so a selection can be clicked away even after credits run short; selected-tower panel (live stats, Upgrade/Sell with costs) which doubles as a **placing info panel**: while a type is selected it shows that tower's cost and level-1 stats (issue #32); global upgrades (Income, Repair); New map (`R`), Sound (`M`) and **Clear save data** (confirm + full factory reset, issue #23) buttons; controls hint.
+- **Shop sidebar (right):** credits, gem balance, a live "This run: +N gems earned" projection of the game-over award, and the personal best run line (time · kills, issue #13); tower buttons with costs (number keys map onto the visible towers, up to 8; locked types like Pyro stay hidden until unlocked, issue #14) — unaffordable costs render red and the button disables, but the *selected* type's button always stays clickable so a selection can be clicked away even after credits run short; selected-tower panel (live stats, Upgrade/Sell with costs) which doubles as a **placing info panel**: while a type is selected it shows that tower's cost and level-1 stats (issue #32); global upgrades (Income, Repair); New map (`R`), Sound (`M`) and **Clear save data** (confirm + full factory reset, issue #23) buttons; controls hint.
 - **Kill floaters:** "+N cr" text drifts up and fades out (~0.9 s) on every kill.
 - **Placement preview:** while a tower type is selected, the hovered tile shows a semi-transparent ghost of the tower with its range ring (red when the tile isn't buildable/affordable).
 - **Hover info (issue #38):** with no type selected, the cursor reveals what it's over — hovering an **enemy** shows a tooltip beside it (name, current/max HP colored by the HP-bar convention, effective speed `typeSpeedMul × difficulty` so difficulty scaling is visible live, base damage); hovering a placed **tower** shows the same stat lines as the sidebar panel (name + level, damage, fire rate, range, special). Tooltips follow moving enemies, flip near the right edge, and hide while placing or after game over.
 - **Game over screen:** stats + personal-best line (green **NEW RECORD** with the previous best, or the current best run) + gem award + gem shop (every upgrade button and the balance label carries a tiny inline SVG icon — gem, shield, arrow, hourglass, bullet, crosshair, burst, snowflake, flame — issue #29) + "New run" button.
 - **Resume screen:** saved-run summary (time/kills/credits/routes) + "Continue run" / "Start new run".
-- **Controls:** `1–4` select/toggle tower type (`5` once Pyro is unlocked), click a free tile to place, click a tower to select it (range ring + shop panel; toggles off on second click), right-click a tower to sell, `Esc` cancels placement and selection, `M` toggles sound (persisted across sessions), `R` restarts (asks for confirmation if a run is active and older than 1 s).
+- **Controls:** number keys select/toggle tower type (covering the visible towers, up to 8 — Pyro's key appears only once it's unlocked), click a free tile to place, click a tower to select it (range ring + shop panel; toggles off on second click), right-click a tower to sell, `Esc` cancels placement and selection, `M` toggles sound (persisted across sessions), `R` restarts (asks for confirmation if a run is active and older than 1 s).
 
 ## 11. Milestones (build order) — all complete
 

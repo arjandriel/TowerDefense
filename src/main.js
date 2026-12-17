@@ -1,13 +1,13 @@
 import { CONFIG } from './config.js';
 import { generateMap, TILE } from './map.js';
 import { Enemy } from './enemy.js';
-import { Tower, TOWER_TYPES, MAX_LEVEL } from './tower.js';
+import { Tower, TOWER_TYPES, MAX_LEVEL, availableTowers } from './tower.js';
 import { updateProjectiles, drawProjectiles } from './projectile.js';
 import { initShop, towerStatLines } from './ui.js';
 import { initGameOver } from './gameover.js';
 import { initResume } from './resume.js';
 import { saveGame, saveMetaOnly, loadSave, clearSave, applyMeta, restoreRun, SAVE_INTERVAL_MS } from './save.js';
-import { meta, metaAward, runStartCredits, runBaseHp, damageMul, spawnMul, hpScale, isTowerUnlocked, resetMeta, applyBoardSize } from './meta.js';
+import { meta, metaAward, runStartCredits, runBaseHp, damageMul, spawnMul, hpScale, resetMeta, applyBoardSize } from './meta.js';
 import { play, toggleMute } from './audio.js';
 
 // --- Canvas setup -----------------------------------------------------------
@@ -23,11 +23,10 @@ function resizeCanvas() {
 resizeCanvas();
 const hudEl = document.getElementById('hud'); // stats strip above the canvas (issue #10)
 
-// Tower type order for number-key selection (1-4, plus 5 for Pyro once
-// unlocked with meta-credits — issue #14)
-const BASE_TYPE_KEYS = ['gun', 'sniper', 'splash', 'slow'];
+// Tower types for number-key selection, in shop order — locked types (Pyro
+// until its meta unlock) are filtered out by availableTowers()
 function typeKeys() {
-  return isTowerUnlocked('pyro') ? [...BASE_TYPE_KEYS, 'pyro'] : BASE_TYPE_KEYS;
+  return availableTowers();
 }
 
 // --- Game state -------------------------------------------------------------
@@ -526,7 +525,7 @@ function render() {
     ctx.globalAlpha = 1;
     ctx.lineWidth = 1;
     const stats = ghost.effectiveStats();
-    const aura = ghost.typeName === 'slow' || ghost.typeName === 'pyro';
+    const aura = ghost.typeName === 'slow' || ghost.typeName === 'pyro' || ghost.typeName === 'concussion';
     ctx.strokeStyle = ok ? 'rgba(232, 238, 245, 0.5)' : 'rgba(216, 74, 74, 0.7)';
     ctx.beginPath();
     ctx.arc(ghost.x, ghost.y, aura ? stats.radius : stats.range, 0, Math.PI * 2);
@@ -597,9 +596,7 @@ function render() {
   ctx.fillText(
     state.selectedType
       ? `Placing: ${TOWER_TYPES[state.selectedType].name} — click a free tile (Esc to cancel)`
-      : isTowerUnlocked('pyro')
-        ? 'Select a tower (1-5 or shop), then click a free tile'
-        : 'Select a tower (1-4 or shop), then click a free tile',
+      : `Select a tower (1-${typeKeys().length} or shop), then click a free tile`,
     8, canvas.height - 34
   );
 

@@ -9,6 +9,13 @@ const STAT_LABELS = {
   range: 'range',
   splashRadius: 'AoE radius', // "Splash AoE radius" — avoids "Splash splash radius"
   radius: 'radius',
+  stunMs: 'stun duration',
+  venomDps: 'poison dps',
+};
+
+/** Labels for flat (additive) mastery stats — "Tesla chaining". */
+const FLAT_LABELS = {
+  chains: 'chain target',
 };
 
 /**
@@ -53,6 +60,15 @@ const SHOP_ICONS = {
   pyroUnlock:
     SVG_OPEN +
     '<path d="M7 1.5 C9 4 10.5 5.5 10.5 8 A3.5 3.5 0 0 1 3.5 8 C3.5 5.5 5 4 7 1.5 Z" fill="#e0763a" stroke="#9a4f22" stroke-width="0.7"/></svg>',
+  teslaChain:
+    SVG_OPEN +
+    '<path d="M8.5 1 L3.5 8 H6.8 L5.5 13 L10.5 6.2 H7.2 Z" fill="#cfe8ff" stroke="#7a9cb8" stroke-width="0.7"/></svg>',
+  concussionStun:
+    SVG_OPEN +
+    '<circle cx="3.5" cy="8.5" r="1.2" fill="#ffe08a"/><circle cx="7" cy="5.2" r="1.5" fill="#ffe08a"/><circle cx="10.5" cy="8.5" r="1.2" fill="#ffe08a"/></svg>',
+  venomPotency:
+    SVG_OPEN +
+    '<path d="M7 1.5 L11 6.45 A4.5 4.5 0 1 1 3 6.45 Z" fill="#7ad84a" stroke="#4a8a2a" stroke-width="0.7"/></svg>',
 };
 
 /**
@@ -86,11 +102,15 @@ export function initGameOver(root, actions) {
   panel.appendChild(award);
 
   // --- Gem shop ------------------------------------------------------------
+  // Header + balance stay pinned; the (now long) upgrade list lives in its
+  // own scroll area so the panel never outgrows the viewport and the
+  // "New run" button below stays reachable without scrolling.
   const shopHeader = el('div', 'hint', 'Gem shop (permanent upgrades)');
   panel.appendChild(shopHeader);
   const metaBalance = el('div', 'credits');
   panel.appendChild(metaBalance);
 
+  const shopArea = el('div', 'shop-area');
   const metaButtons = {};
   for (const key of Object.keys(CONFIG.META_UPGRADES)) {
     const btn = el('button');
@@ -104,9 +124,10 @@ export function initGameOver(root, actions) {
       }
       refresh();
     });
-    panel.appendChild(btn);
+    shopArea.appendChild(btn);
     metaButtons[key] = btn;
   }
+  panel.appendChild(shopArea);
 
   const newRunBtn = el('button', 'primary');
   newRunBtn.textContent = 'New run';
@@ -119,7 +140,10 @@ export function initGameOver(root, actions) {
   function perLevelText(key) {
     const d = CONFIG.META_UPGRADES[key];
     if (d.unlock) return `Unlock the ${TOWER_TYPES[d.unlock].name} tower`;
-    if (d.tower) return `+${Math.round(d.perLevel * 100)}% ${TOWER_TYPES[d.tower].name} ${STAT_LABELS[d.stat]}`;
+    if (d.tower) {
+      if (d.flat) return `+${d.perLevel} ${FLAT_LABELS[d.stat]}`;
+      return `+${Math.round(d.perLevel * 100)}% ${TOWER_TYPES[d.tower].name} ${STAT_LABELS[d.stat]}`;
+    }
     if (d.unit === 'tile') return `+${d.perLevel} tile bigger board (W & H)`;
     if (d.unit === '%') return `${Math.round(d.perLevel * 100)}% ${key === 'spawnRate' ? 'slower spawns' : 'damage'}`;
     return `+${d.perLevel} ${key === 'startCredits' ? 'credits' : 'HP'}`;
@@ -131,9 +155,12 @@ export function initGameOver(root, actions) {
     const lvl = meta.levels[key];
     if (d.unlock) return lvl >= 1 ? 'unlocked' : 'locked';
     if (d.tower) {
-      return lvl === 0
-        ? 'none'
-        : `+${Math.round(d.perLevel * lvl * 100)}% ${TOWER_TYPES[d.tower].name} ${STAT_LABELS[d.stat]}`;
+      if (lvl === 0) return 'none';
+      if (d.flat) {
+        const n = d.perLevel * lvl;
+        return `+${n} ${FLAT_LABELS[d.stat]}${n > 1 ? 's' : ''}`;
+      }
+      return `+${Math.round(d.perLevel * lvl * 100)}% ${TOWER_TYPES[d.tower].name} ${STAT_LABELS[d.stat]}`;
     }
     if (d.unit === 'tile') return lvl === 0 ? 'none' : `+${lvl} tiles on board (W & H)`;
     if (lvl === 0) return 'none';

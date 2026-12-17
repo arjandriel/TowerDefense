@@ -64,6 +64,13 @@ export const CONFIG = {
   ENEMY_SPEED: 40,         // px/sec at difficulty 1
   ENEMY_HP: 20,            // baseline HP at difficulty 1
 
+  // Venom status (Venom tower): projectile poison stacking up to a cap;
+  // every stack damages per second and the timer refreshes on each hit.
+  VENOM_DPS: 4,            // damage per second PER STACK at full strength
+  VENOM_DURATION_MS: 3000, // stack timer; refreshed by every venom hit
+  VENOM_MAX_STACKS: 5,
+  KNOCK_SPEED: 160,        // px/sec knockback slide (Concussion tower)
+
   // Difficulty (M5 hook: difficulty = 1 + minutesAlive * 0.4)
   DIFFICULTY_PER_MINUTE: 0.4,
 
@@ -104,6 +111,12 @@ export const CONFIG = {
     sniperRange:  { name: 'Sniper optics',  tower: 'sniper', stat: 'range',        perLevel: 0.10, maxLevel: 5, costBase: 50 },
     splashSize:   { name: 'Splash payload', tower: 'splash', stat: 'splashRadius', perLevel: 0.15, maxLevel: 5, costBase: 50 },
     frostFocus:   { name: 'Frost focus',    tower: 'slow',   stat: 'radius',       perLevel: 0.10, maxLevel: 5, costBase: 50 },
+    // Masteries for the newer towers (three-towers feature): Tesla adds flat
+    // chain targets (`flat: true` → masteryAdd), Concussion/Venom scale like
+    // the others (masteryMul).
+    teslaChain:     { name: 'Tesla chaining', tower: 'tesla',      stat: 'chains',   perLevel: 1,    flat: true, maxLevel: 5, costBase: 50 },
+    concussionStun: { name: 'Stun focus',     tower: 'concussion', stat: 'stunMs',   perLevel: 0.10, maxLevel: 5, costBase: 50 },
+    venomPotency:   { name: 'Venom potency',  tower: 'venom',      stat: 'venomDps', perLevel: 0.10, maxLevel: 5, costBase: 50 },
     // Board size (issue #35): +1 tile to width AND height per level; also
     // raises the minimum route length (MIN_PATH_LENGTH_PER_BOARD_LEVEL).
     boardSize:    { name: 'Board size',     maxLevel: 10, costBase: 50, perLevel: 1, unit: 'tile' },
