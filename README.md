@@ -24,7 +24,7 @@ python -m http.server 8765
 
 | Input | Action |
 |---|---|
-| `1`–`4` | Select tower type (Gun / Sniper / Splash / Slow) |
+| `1`–`4` | Select tower type (Gun / Sniper / Splash / Slow) — `5` selects Pyro once unlocked |
 | Hover map while placing | Ghost preview of the tower + its range on the hovered tile (red when not placeable) |
 | Click free tile | Place the selected tower (it's auto-selected for upgrade/sell) |
 | Click a tower | Select it — shows stats + range ring; second click deselects |
@@ -41,8 +41,9 @@ python -m http.server 8765
 | Sniper | 120 | 30 | 0.5/s | ~7 tiles | Long blue streak, precision shots |
 | Splash | 100 | 12 | 1/s | ~3.5 tiles | Purple orb, 50px splash radius on impact |
 | Slow | 80 | — | — | ~2.5 tiles | Slows enemies 50% in an aura (pulsing wave ring) |
+| Pyro | 150 | 12/s burn | — | ~2.2 tiles | Burns **every** enemy in an aura (orange pulse); unlocked with meta-credits |
 
-Towers upgrade to level 3: each level adds +25% damage, +20% fire rate and +10% range (splash radius +25%, slow aura strengthens). Bullet size grows with the firing tower's level. Each type has its own silhouette — Gun: square turret, Sniper: diamond, Splash: hexagon, Slow: circular pad — and shooter barrels rotate to track their current target.
+Towers upgrade to level 3: each level adds +25% damage, +20% fire rate and +10% range (splash radius +25%, slow aura strengthens). Bullet size grows with the firing tower's level. Each type has its own silhouette — Gun: square turret, Sniper: diamond, Splash: hexagon, Slow: circular pad, Pyro: triangle — and shooter barrels rotate to track their current target.
 
 ## Enemies
 
@@ -61,14 +62,21 @@ Difficulty = `1 + minutesAlive × 0.4`, and it scales enemy HP (`(1 + 0.25·min)
 - **Global upgrades** (per run): Income (+0.5 cr/s per level, max 5, level N costs 50×N) and Base repair (+25 HP for 30 credits).
 - **Meta-credits** are awarded at game over: `floor(kills / 10 + (M + 0.2·M²) × 3)` with `M` = minutes alive. The time part is **difficulty-weighted** (difficulty = 1 + 0.4·M), so minutes survived at high difficulty pay more — long, hard runs are rewarded disproportionately. The shop sidebar shows a live projection of what the current run is worth so far.
 - **Personal bests** (longest run, most kills) are recorded at game over and persisted: the sidebar shows your best run, and while a live run beats the previous best time, the HUD clock turns **green with a ★ record marker**.
-- **Meta upgrades** (permanent, cost 50×N meta-credits per level):
+- **Meta upgrades** (permanent, cost 50×N meta-credits per level; the Pyro unlock is a one-time 250):
 
 | Upgrade | Effect per level | Max |
 |---|---|---|
 | Start credits | +100 starting credits | 5 |
 | Base HP | +25 base HP | 5 |
-| Tower damage | +5% damage (all shooters) | 8 |
+| Tower damage | +5% damage (all towers) | 8 |
 | Spawn rate | ≈ −5% spawn rate (compounding) | 5 |
+| Gun training | +10% gun fire rate | 5 |
+| Sniper optics | +10% sniper range | 5 |
+| Splash payload | +15% splash AoE radius | 5 |
+| Frost focus | +10% slow radius | 5 |
+| Pyro tower | Unlocks the Pyro burn tower | 1 |
+
+Per-tower mastery upgrades multiply on top of the tower's own upgrade levels.
 
 ## Saving
 

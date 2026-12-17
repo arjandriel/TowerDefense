@@ -1,6 +1,15 @@
 import { CONFIG } from './config.js';
 import { meta, metaCost, buyMeta } from './meta.js';
+import { TOWER_TYPES } from './tower.js';
 import { play } from './audio.js';
+
+/** Human-readable stat names for the per-tower mastery upgrades (issue #14). */
+const STAT_LABELS = {
+  fireRate: 'fire rate',
+  range: 'range',
+  splashRadius: 'AoE radius', // "Splash AoE radius" — avoids "Splash splash radius"
+  radius: 'radius',
+};
 
 /**
  * Game-over overlay (spec sections 5 & 10): shows run stats, the meta-credit
@@ -65,19 +74,28 @@ export function initGameOver(root, actions) {
   /** Human-readable effect of one level of a meta upgrade. */
   function perLevelText(key) {
     const d = CONFIG.META_UPGRADES[key];
+    if (d.unlock) return `Unlock the ${TOWER_TYPES[d.unlock].name} tower`;
+    if (d.tower) return `+${Math.round(d.perLevel * 100)}% ${TOWER_TYPES[d.tower].name} ${STAT_LABELS[d.stat]}`;
     if (d.unit === '%') return `${Math.round(d.perLevel * 100)}% ${key === 'spawnRate' ? 'slower spawns' : 'damage'}`;
     return `+${d.perLevel} ${key === 'startCredits' ? 'credits' : 'HP'}`;
   }
 
   /** Current effect line for a meta upgrade. */
   function currentText(key) {
+    const d = CONFIG.META_UPGRADES[key];
     const lvl = meta.levels[key];
+    if (d.unlock) return lvl >= 1 ? 'unlocked' : 'locked';
+    if (d.tower) {
+      return lvl === 0
+        ? 'none'
+        : `+${Math.round(d.perLevel * lvl * 100)}% ${TOWER_TYPES[d.tower].name} ${STAT_LABELS[d.stat]}`;
+    }
     if (lvl === 0) return 'none';
     return key === 'spawnRate'
-      ? `${Math.round((1 - Math.pow(1 - CONFIG.META_UPGRADES[key].perLevel, lvl)) * 100)}% slower spawns`
+      ? `${Math.round((1 - Math.pow(1 - d.perLevel, lvl)) * 100)}% slower spawns`
       : key === 'towerDamage'
-        ? `+${Math.round(CONFIG.META_UPGRADES[key].perLevel * lvl * 100)}% damage`
-        : `+${CONFIG.META_UPGRADES[key].perLevel * lvl} ${key === 'startCredits' ? 'cr' : 'HP'} start`;
+        ? `+${Math.round(d.perLevel * lvl * 100)}% damage`
+        : `+${d.perLevel * lvl} ${key === 'startCredits' ? 'cr' : 'HP'} start`;
   }
 
   /** Sync stats/shop labels from live state. */

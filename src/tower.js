@@ -1,5 +1,6 @@
 import { CONFIG } from './config.js';
 import { play } from './audio.js';
+import { masteryMul } from './meta.js';
 
 /**
  * Tower types (spec section 6). Ranges are in pixels; 1 tile = 32px.
@@ -10,6 +11,8 @@ export const TOWER_TYPES = {
   sniper: { name: 'Sniper', cost: 120, damage: 30, fireRate: 0.5, range: 220, color: '#4aa6d8' },
   splash: { name: 'Splash', cost: 100, damage: 12, fireRate: 1,   range: 110, splashRadius: 50, color: '#8f4a9e' },
   slow:   { name: 'Slow',   cost: 80,  slow: 0.5,  radius: 80,    color: '#5fd068' },
+  // Issue #14: aura burner, unlocked once via the "Pyro tower" meta upgrade
+  pyro:   { name: 'Pyro',   cost: 150, dps: 12,    radius: 70,    color: '#e0763a' },
 };
 
 export const MAX_LEVEL = 3;
@@ -57,18 +60,23 @@ export class Tower {
     this.aim = -Math.PI / 2; // barrel angle (radians); visual only, points up by default
   }
 
-  /** Stats adjusted for the tower's upgrade level. */
+  /**
+   * Stats adjusted for the tower's upgrade level AND the per-tower mastery
+   * meta upgrades (issue #14), which multiply on top of the level curve.
+   */
   effectiveStats() {
     const t = this.type;
     const lvl = this.level - 1;
+    const m = (stat) => masteryMul(this.typeName, stat);
     return {
-      damage: Math.round(t.damage * (1 + 0.25 * lvl)),
-      fireRate: t.fireRate * (1 + 0.2 * lvl),
-      range: Math.round(t.range * (1 + 0.1 * lvl)),
-      splashRadius: t.splashRadius ? Math.round(t.splashRadius * (1 + 0.25 * lvl)) : 0,
+      damage: Math.round(t.damage * (1 + 0.25 * lvl) * m('damage')),
+      fireRate: t.fireRate * (1 + 0.2 * lvl) * m('fireRate'),
+      range: t.range ? Math.round(t.range * (1 + 0.1 * lvl) * m('range')) : 0,
+      splashRadius: t.splashRadius ? Math.round(t.splashRadius * (1 + 0.25 * lvl) * m('splashRadius')) : 0,
       // Slow strength: stronger with level (0.5 => 42.5% => 35% speed left)
       slow: Math.max(0.25, (t.slow || 0) - 0.1 * lvl),
-      radius: Math.round((t.radius || 0) * (1 + 0.1 * lvl)),
+      radius: Math.round((t.radius || 0) * (1 + 0.1 * lvl) * m('radius')),
+      dps: t.dps ? t.dps * m('dps') : 0, // Pyro burn aura (issue #14)
     };
   }
 
@@ -106,6 +114,18 @@ export class Tower {
         if (d <= stats.radius) {
           enemy.slowMul = Math.min(enemy.slowMul, stats.slow);
         }
+      }
+      return;
+    }
+
+    // Pyro (issue #14): burns every enemy inside its radius — continuous
+    // area damage, no projectiles. Kills resolve through the normal
+    // hp<=0 path in the game loop. Scales with the global damage meta.
+    if (this.typeName === 'pyro') {
+      const dmg = stats.dps * damageMul * (dtMs / 1000);
+      for (const enemy of enemies) {
+        const d = Math.hypot(enemy.x - this.x, enemy.y - this.y);
+        if (d <= stats.radius) enemy.hp -= dmg;
       }
       return;
     }
@@ -160,8 +180,8 @@ export class Tower {
     ctx.strokeStyle = '#0d1420';
     ctx.fillStyle = this.type.color;
 
-    // Barrel (shooters): drawn first so the base shape overlaps its root
-    if (this.typeName !== 'slow') {
+    // Barrel (shooters only): drawn first so the base shape overlaps its root
+    if (this.typeName === 'gun' || this.typeName === 'sniper' || this.typeName === 'splash') {
       const barrel = {
         gun:    { len: 15, wid: 5 },
         sniper: { len: 16, wid: 3 },
@@ -198,6 +218,15 @@ export class Tower {
       ctx.arc(cx, cy, 4, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+    } else if (this.typeName === 'pyro') {
+      polyPath(ctx, cx, cy, 11, 3, -Math.PI / 2); // triangle, pointing up
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffd9a0'; // hot core
+      ctx.beginPath();
+      ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     } else {
       // slow: circle + inner core
       ctx.beginPath();
@@ -217,17 +246,19 @@ export class Tower {
       ctx.fillRect(this.tileX * CONFIG.TILE_SIZE + 8 + i * 6, this.tileY * CONFIG.TILE_SIZE + CONFIG.TILE_SIZE - 8, 4, 3);
     }
 
-    // Slow tower: an icy "wave" ping that expands from the tower body to its
-    // full radius and fades, repeating — shows the area of effect at a
-    // glance. Phase is offset per tile so neighbouring slow towers don't
-    // pulse in lockstep.
-    if (this.typeName === 'slow') {
+    // Aura towers emit a repeating "ping" that expands from the body to the
+    // full radius and fades — shows the area of effect at a glance. Slow is
+    // an icy blue wave; Pyro (issue #14) a faster, hotter orange one. Phase
+    // is offset per tile so neighbours don't pulse in lockstep.
+    if (this.typeName === 'slow' || this.typeName === 'pyro') {
+      const isPyro = this.typeName === 'pyro';
       const radius = this.effectiveStats().radius;
-      const period = 2200; // ms per ping
+      const period = isPyro ? 1400 : 2200; // ms per ping
+      const rgb = isPyro ? '224, 118, 58' : '140, 200, 255';
       const t = (performance.now() / period + (this.tileX + this.tileY) * 0.25) % 1;
       const r = 12 + (radius - 12) * t;
       ctx.lineWidth = 1;
-      ctx.strokeStyle = `rgba(140, 200, 255, ${0.5 * (1 - t)})`;
+      ctx.strokeStyle = `rgba(${rgb}, ${0.55 * (1 - t)})`;
       ctx.beginPath();
       ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
       ctx.stroke();
@@ -237,7 +268,7 @@ export class Tower {
   /** Draw the tower's range as a translucent circle. */
   drawRange(ctx) {
     const stats = this.effectiveStats();
-    const r = this.typeName === 'slow' ? stats.radius : stats.range;
+    const r = (this.typeName === 'slow' || this.typeName === 'pyro') ? stats.radius : stats.range;
     ctx.lineWidth = 1; // don't inherit a leaked width from splash/frost rings
     ctx.strokeStyle = 'rgba(232, 238, 245, 0.35)';
     ctx.beginPath();
