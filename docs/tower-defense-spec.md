@@ -10,7 +10,7 @@
 
 An endless tower defense game that runs in the browser using **Vanilla JavaScript + HTML5 Canvas** (no frameworks, no build step — served from a single static folder).
 
-**Core loop:** enemies spawn on a timer and travel along one of 1–3 procedurally generated routes toward the player's base. The player places towers on free tiles to destroy enemies. Killing enemies earns credits, which are spent on towers and global upgrades. Enemies scale indefinitely (no wave limit). When the base HP reaches 0, the run ends; the player banks meta-credits that buy permanent upgrades, and starts a new run.
+**Core loop:** enemies spawn on a timer and travel along one of 1–3 procedurally generated routes toward the player's base. The player places towers on free tiles to destroy enemies. Killing enemies earns credits, which are spent on towers and global upgrades. Enemies scale indefinitely (no wave limit). When the base HP reaches 0, the run ends; the player banks gems that buy permanent upgrades, and starts a new run.
 
 ## 2. Technology
 
@@ -88,7 +88,7 @@ The originally proposed `economy.js` was not needed: economy logic lives in
 
 - Base HP: **100** at run start (+25 per meta upgrade level, max 5 levels → 225).
 - HP shown as a bar + number at the bottom-left of the canvas; the bar shifts green → amber → red as HP drops.
-- HP 0 → run over: game-over screen shows time survived / enemies killed / enemies leaked; award meta-credits = `floor(enemiesKilled / 10 + difficultyMinutes × 3)`, where `difficultyMinutes = M + 0.2·M²` is the time-integral of difficulty (`M` = minutes alive) — time is weighted by difficulty, so surviving hard minutes pays more than easy ones (issue #3). Personal bests (longest run, most kills) are updated at game over and the screen shows **NEW RECORD** (green) or the current best run (issue #13). The award is banked to the save immediately (the dead run is dropped), then the meta shop and "New run" button are shown.
+- HP 0 → run over: game-over screen shows time survived / enemies killed / enemies leaked; award gems = `floor(enemiesKilled / 10 + difficultyMinutes × 3)`, where `difficultyMinutes = M + 0.2·M²` is the time-integral of difficulty (`M` = minutes alive) — time is weighted by difficulty, so surviving hard minutes pays more than easy ones (issue #3). Personal bests (longest run, most kills) are updated at game over and the screen shows **NEW RECORD** (green) or the current best run (issue #13). The award is banked to the save immediately (the dead run is dropped), then the gem shop and "New run" button are shown.
 
 ## 6. Towers
 
@@ -124,10 +124,10 @@ Two currencies:
   - **Income:** +0.5 credits/s per level, max 5 levels (+2.5/s); level N costs 50 × N credits.
   - **Base repair:** +25 HP for 30 credits (repeatable; disabled at full HP).
 
-**Meta-credits (permanent, saved across runs):**
-- Earned at game over (section 5); spent in the meta shop on the game-over screen.
-- While a run is active, the shop sidebar shows a live projection of the award — `floor(kills / 10 + (M + 0.2·M²) × 3)` with `M` = minutes alive (section 5) — as "This run: +N meta-credits earned".
-- Level N of any upgrade costs 50 × N meta-credits (the Pyro unlock is a one-time 250):
+**Gems (permanent, saved across runs):**
+- Earned at game over (section 5); spent in the gem shop on the game-over screen.
+- While a run is active, the shop sidebar shows a live projection of the award — `floor(kills / 10 + (M + 0.2·M²) × 3)` with `M` = minutes alive (section 5) — as "This run: +N gems earned".
+- Level N of any upgrade costs 50 × N gems (the Pyro unlock is a one-time 250):
 
   | Upgrade | Effect per level | Max levels |
   |---|---|---|
@@ -153,7 +153,7 @@ Two currencies:
 ## 9. Save / Load
 
 - One versioned JSON blob under the `tower-defense-save` key (`saveVersion: 1`, plus a `savedAt` timestamp):
-  - **Meta state:** meta-credits + purchased upgrade levels + personal bests (`records.bestTime`/`bestKills`; absent in old saves → treated as 0).
+  - **Meta state:** gems + purchased upgrade levels + personal bests (`records.bestTime`/`bestKills`; absent in old saves → treated as 0).
   - **Run state** (`null` when the run is over): map (spawns/base/paths), towers (type/tile/level), enemies in flight (type/route/position/HP), credits, income level, base HP + max, spawn/kill counters, spawn timer, time alive. Projectiles are **not** saved (transient — towers simply re-fire after a load).
 - Auto-save every 5 seconds while a run is active, and on `beforeunload` (both skipped while the game is over or the resume overlay is pending). Meta state is banked immediately at game over and after every meta purchase.
 - On page load: meta is restored first; if a run exists, a "Save found" overlay offers **Continue run** or **Start new run**. While the overlay is up the game is fully paused (no updates, no autosave).
@@ -163,10 +163,10 @@ Two currencies:
 
 - **HUD strip (DOM, directly above the canvas — issue #10):** `mm:ss · diff ×N.NN · kills · leaks · alive · income +N/s`. It used to be painted onto the top 24 px of the canvas, which covered the top grid row; it now lives in its own styled strip so the full grid is always visible. While the live run beats the previous best time, the clock turns green and a `★ record` marker appears (issue #13).
 - **Base HP bar** bottom-left of the canvas with a numeric readout; a placement hint line sits just above it.
-- **Shop sidebar (right):** credits, meta-credits balance, a live "This run: +N meta-credits earned" projection of the game-over award, and the personal best run line (time · kills, issue #13); tower buttons with costs (keys 1–4, plus Pyro on key 5 once unlocked — its button stays hidden until then, issue #14); selected-tower panel (live stats, Upgrade/Sell with costs); global upgrades (Income, Repair); New map (`R`) and Sound (`M`) buttons; controls hint.
+- **Shop sidebar (right):** credits, gem balance, a live "This run: +N gems earned" projection of the game-over award, and the personal best run line (time · kills, issue #13); tower buttons with costs (keys 1–4, plus Pyro on key 5 once unlocked — its button stays hidden until then, issue #14); selected-tower panel (live stats, Upgrade/Sell with costs); global upgrades (Income, Repair); New map (`R`) and Sound (`M`) buttons; controls hint.
 - **Kill floaters:** "+N cr" text drifts up and fades out (~0.9 s) on every kill.
 - **Placement preview:** while a tower type is selected, the hovered tile shows a semi-transparent ghost of the tower with its range ring (red when the tile isn't buildable/affordable).
-- **Game over screen:** stats + personal-best line (green **NEW RECORD** with the previous best, or the current best run) + meta-credit award + meta shop + "New run" button.
+- **Game over screen:** stats + personal-best line (green **NEW RECORD** with the previous best, or the current best run) + gem award + gem shop + "New run" button.
 - **Resume screen:** saved-run summary (time/kills/credits/routes) + "Continue run" / "Start new run".
 - **Controls:** `1–4` select/toggle tower type (`5` once Pyro is unlocked), click a free tile to place, click a tower to select it (range ring + shop panel; toggles off on second click), right-click a tower to sell, `Esc` cancels placement and selection, `M` toggles sound (persisted across sessions), `R` restarts (asks for confirmation if a run is active and older than 1 s).
 
@@ -176,7 +176,7 @@ Two currencies:
 2. **M2 — Paths & enemies:** ✅ procedural map gen, enemy spawn + walk + reach base.
 3. **M3 — Towers:** ✅ tower placement, targeting, projectiles, enemy death, credits.
 4. **M4 — Economy:** ✅ tower shop, upgrades, sell, global upgrades, base damage.
-5. **M5 — Scaling & game over:** ✅ difficulty curve, enemy variety, game-over screen, meta-credits.
+5. **M5 — Scaling & game over:** ✅ difficulty curve, enemy variety, game-over screen, gems (then called meta-credits).
 6. **M6 — Persistence:** ✅ save/load run + meta state, continue option.
 7. **M7 — Polish:** ✅ WebAudio blips + mute, HUD strip, kill floaters, hit flash, splash rings, balance sim tool.
 

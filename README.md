@@ -4,7 +4,7 @@
 
 An endless tower defense game that runs in the browser using **Vanilla JavaScript + HTML5 Canvas** — no frameworks, no build step, no external assets. Everything is drawn programmatically and audio is synthesized with WebAudio.
 
-Enemies spawn on a timer and walk one of 1–3 procedurally generated serpentine routes toward your base. Kill them to earn credits, spend credits on towers and upgrades, and survive as long as you can — difficulty scales with time alive and never caps. When the base hits 0 HP the run ends and you bank **meta-credits** that buy permanent upgrades for future runs.
+Enemies spawn on a timer and walk one of 1–3 procedurally generated serpentine routes toward your base. Kill them to earn credits, spend credits on towers and upgrades, and survive as long as you can — difficulty scales with time alive and never caps. When the base hits 0 HP the run ends and you bank **gems** that buy permanent upgrades for future runs.
 
 ## Running it
 
@@ -60,9 +60,9 @@ Difficulty = `1 + minutesAlive × 0.4`, and it scales enemy HP (`(1 + 0.25·min)
 
 - **Kills** earn credits (shown as floating "+N cr" texts). Rewards grow *sub-linearly* with time-scaled enemy HP (`ceil(baseHp / 10 × (maxHp/baseHp)^0.5)`), so late-run income falls behind difficulty instead of snowballing it.
 - **Global upgrades** (per run): Income (+0.5 cr/s per level, max 5, level N costs 50×N) and Base repair (+25 HP for 30 credits).
-- **Meta-credits** are awarded at game over: `floor(kills / 10 + (M + 0.2·M²) × 3)` with `M` = minutes alive. The time part is **difficulty-weighted** (difficulty = 1 + 0.4·M), so minutes survived at high difficulty pay more — long, hard runs are rewarded disproportionately. The shop sidebar shows a live projection of what the current run is worth so far.
+- **Gems** are awarded at game over: `floor(kills / 10 + (M + 0.2·M²) × 3)` with `M` = minutes alive. The time part is **difficulty-weighted** (difficulty = 1 + 0.4·M), so minutes survived at high difficulty pay more — long, hard runs are rewarded disproportionately. The shop sidebar shows a live projection of what the current run is worth so far.
 - **Personal bests** (longest run, most kills) are recorded at game over and persisted: the sidebar shows your best run, and while a live run beats the previous best time, the HUD clock turns **green with a ★ record marker**.
-- **Meta upgrades** (permanent, cost 50×N meta-credits per level; the Pyro unlock is a one-time 250):
+- **Meta upgrades** (permanent, cost 50×N gems per level; the Pyro unlock is a one-time 250):
 
 | Upgrade | Effect per level | Max |
 |---|---|---|
