@@ -404,7 +404,8 @@ function update(dtMs) {
 }
 
 function render() {
-  state.map.draw(ctx);
+  // The base tile's color tracks the base's remaining life (issue #31)
+  state.map.draw(ctx, state.maxBaseHp > 0 ? state.baseHp / state.maxBaseHp : 0);
 
   // Towers (and the selected tower's range)
   for (const tower of state.towers) tower.draw(ctx);
