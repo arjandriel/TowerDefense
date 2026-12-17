@@ -231,6 +231,7 @@ export function restoreRun(run, state) {
   state.selectedType = null;
   state.selectedTower = null;
   state.hoverTile = null;
+  state.hoverPos = null;
   state.projectiles = [];
   state.gameOver = false;
 }

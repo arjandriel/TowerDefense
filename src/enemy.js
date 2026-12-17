@@ -8,11 +8,12 @@ import { CONFIG } from './config.js';
 export const ENEMY_TYPES = {
   // `shape` drives the per-type silhouette drawn in Enemy.draw (issue #26):
   // grunt = circle (baseline), tank = square (blocky), scout = triangle
-  // (points along its route), swarm = diamond.
-  grunt: { hpMul: 1.0, speedMul: 1.0, damage: CONFIG.ENEMY_BASE_DAMAGE, shape: 'circle' },
-  tank:  { hpMul: 4.0, speedMul: 0.5, damage: CONFIG.ENEMY_BASE_DAMAGE * 2, shape: 'square' },
-  scout: { hpMul: 0.5, speedMul: 2.0, damage: Math.ceil(CONFIG.ENEMY_BASE_DAMAGE / 2), shape: 'triangle' },
-  swarm: { hpMul: 0.25, speedMul: 1.5, damage: Math.ceil(CONFIG.ENEMY_BASE_DAMAGE / 4), shape: 'diamond' },
+  // (points along its route), swarm = diamond. `name` feeds the hover
+  // tooltip (issue #38).
+  grunt: { name: 'Grunt', hpMul: 1.0, speedMul: 1.0, damage: CONFIG.ENEMY_BASE_DAMAGE, shape: 'circle' },
+  tank:  { name: 'Tank',  hpMul: 4.0, speedMul: 0.5, damage: CONFIG.ENEMY_BASE_DAMAGE * 2, shape: 'square' },
+  scout: { name: 'Scout', hpMul: 0.5, speedMul: 2.0, damage: Math.ceil(CONFIG.ENEMY_BASE_DAMAGE / 2), shape: 'triangle' },
+  swarm: { name: 'Swarm', hpMul: 0.25, speedMul: 1.5, damage: Math.ceil(CONFIG.ENEMY_BASE_DAMAGE / 4), shape: 'diamond' },
 };
 
 /** Trace a regular polygon (optionally rotated) onto the path — used for the

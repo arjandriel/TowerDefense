@@ -26,6 +26,8 @@ python -m http.server 8765
 |---|---|
 | `1`–`4` | Select tower type (Gun / Sniper / Splash / Slow) — `5` selects Pyro once unlocked |
 | Hover map while placing | Ghost preview of the tower + its range on the hovered tile (red when not placeable) |
+| Hover an enemy | Info tooltip: name, current/max HP, effective speed (scales with difficulty) and damage |
+| Hover a tower | Stats tooltip: name + level, damage, fire rate, range and its special (splash/slow/burn) |
 | Click free tile | Place the selected tower (it's auto-selected for upgrade/sell) |
 | Click a tower | Select it — shows stats + range ring; second click deselects |
 | Right-click a tower | Sell it (60% refund) |

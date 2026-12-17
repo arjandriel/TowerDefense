@@ -3,7 +3,7 @@ import { generateMap, TILE } from './map.js';
 import { Enemy } from './enemy.js';
 import { Tower, TOWER_TYPES, MAX_LEVEL } from './tower.js';
 import { updateProjectiles, drawProjectiles } from './projectile.js';
-import { initShop } from './ui.js';
+import { initShop, towerStatLines } from './ui.js';
 import { initGameOver } from './gameover.js';
 import { initResume } from './resume.js';
 import { saveGame, saveMetaOnly, loadSave, clearSave, applyMeta, restoreRun, SAVE_INTERVAL_MS } from './save.js';
@@ -49,6 +49,7 @@ const state = {
   selectedType: null,   // tower type chosen for placement
   selectedTower: null,  // placed tower selected (upgrade/sell/range)
   hoverTile: null,      // tile under the cursor while placing (ghost preview, issue #5)
+  hoverPos: null,       // cursor position in canvas px (enemy hover info, issue #38)
   gameOver: false,      // run ended: updates stop, overlay shows
   floaters: [],    // floating "+N cr" texts on kills (visual polish, M7)
 };
@@ -197,6 +198,7 @@ function restartRun() {
   state.selectedType = null;
   state.selectedTower = null;
   state.hoverTile = null;
+  state.hoverPos = null;
   state.gameOver = false;
   resumePending = false;
   resume.hide();
@@ -261,13 +263,22 @@ canvas.addEventListener('contextmenu', (e) => {
 
 // Hover preview (issue #5): track the tile under the cursor so the renderer
 // can ghost the selected tower + its range before committing to a placement.
+// The raw cursor position (hoverPos) also feeds the enemy hover tooltip
+// (issue #38) — recomputed every frame, so enemies walk in and out from
+// under a still cursor.
 canvas.addEventListener('mousemove', (e) => {
   const t = tileFromEvent(e);
   const inside = t.x >= 0 && t.y >= 0 && t.x < CONFIG.GRID_W && t.y < CONFIG.GRID_H;
   state.hoverTile = inside ? t : null;
+  const rect = canvas.getBoundingClientRect();
+  state.hoverPos = {
+    x: (e.clientX - rect.left) * (canvas.width / rect.width),
+    y: (e.clientY - rect.top) * (canvas.height / rect.height),
+  };
 });
 canvas.addEventListener('mouseleave', () => {
   state.hoverTile = null;
+  state.hoverPos = null;
 });
 
 window.addEventListener('keydown', (e) => {
@@ -414,6 +425,80 @@ function update(dtMs) {
   if (state.baseHp <= 0 && !state.gameOver) endRun();
 }
 
+/** Nearest enemy within the pick radius of a canvas point, or null (issue #38). */
+function enemyAt(x, y) {
+  let best = null;
+  let bestD = 15; // pick radius: enemy body max r=10 + margin
+  for (const e of state.enemies) {
+    const d = Math.hypot(e.x - x, e.y - y);
+    if (d <= bestD) {
+      bestD = d;
+      best = e;
+    }
+  }
+  return best;
+}
+
+/**
+ * Shared info box (issue #38): dark panel beside an anchor point with styled
+ * text lines — used by the enemy and tower hover tooltips. Flips to the left
+ * of the anchor near the right edge and stays inside the canvas.
+ */
+function drawInfoBox(ctx, lines, anchorX, anchorY) {
+  const pad = 5;
+  const lh = 13;
+  let w = 0;
+  for (const ln of lines) {
+    ctx.font = ln.font;
+    w = Math.max(w, ctx.measureText(ln.text).width);
+  }
+  w += pad * 2;
+  const h = lines.length * lh + 6;
+  let bx = anchorX + 16;
+  if (bx + w > canvas.width - 2) bx = anchorX - 16 - w;
+  const by = Math.max(2, Math.min(canvas.height - h - 2, anchorY - h / 2));
+
+  ctx.fillStyle = 'rgba(13, 20, 32, 0.92)';
+  ctx.fillRect(bx, by, w, h);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#2e3d4f';
+  ctx.strokeRect(bx + 0.5, by + 0.5, w - 1, h - 1);
+  lines.forEach((ln, i) => {
+    ctx.font = ln.font;
+    ctx.fillStyle = ln.color;
+    ctx.fillText(ln.text, bx + pad, by + 13 + i * lh);
+  });
+}
+
+/**
+ * Enemy hover tooltip (issue #38): name, current/max HP and its EFFECTIVE
+ * speed + damage. The speed tracks difficulty live (speedMul × difficulty)
+ * and max HP shows the time scaling enemies spawn with — both answer
+ * "does it change with difficulty?" visibly, per enemy.
+ */
+function drawEnemyInfo(ctx, e) {
+  const diff = difficulty();
+  const frac = e.maxHp > 0 ? e.hp / e.maxHp : 0;
+  const hpColor = frac > 0.5 ? '#5fd068' : frac > 0.25 ? '#d8a24a' : '#d84a4a';
+  drawInfoBox(ctx, [
+    { text: e.type.name, font: 'bold 11px monospace', color: CONFIG.COLORS.hudText },
+    { text: `HP ${Math.ceil(e.hp)}/${Math.ceil(e.maxHp)}`, font: '11px monospace', color: hpColor },
+    { text: `Speed ${(e.type.speedMul * diff).toFixed(1)}x  Dmg ${e.type.damage}`, font: '11px monospace', color: CONFIG.COLORS.hudText },
+  ], e.x, e.y);
+}
+
+/**
+ * Tower hover tooltip (issue #38 follow-up): name + level and the tower's
+ * stats — damage, fire rate, range and its special (splash/slow/burn) —
+ * the same lines the sidebar panel shows, including mastery bonuses.
+ */
+function drawTowerInfo(ctx, tw) {
+  drawInfoBox(ctx, [
+    { text: `${tw.type.name} — Lv ${tw.level}`, font: 'bold 11px monospace', color: CONFIG.COLORS.hudText },
+    ...towerStatLines(tw).map((text) => ({ text, font: '11px monospace', color: CONFIG.COLORS.hudText })),
+  ], tw.x, tw.y);
+}
+
 function render() {
   // The base tile's color tracks the base's remaining life (issue #31)
   state.map.draw(ctx, state.maxBaseHp > 0 ? state.baseHp / state.maxBaseHp : 0);
@@ -458,6 +543,23 @@ function render() {
     const t = f.age / FLOATER_LIFE_S;
     ctx.fillStyle = `rgba(232, 201, 106, ${1 - t})`;
     ctx.fillText(f.text, f.x - 8, f.y - 14 - 16 * t);
+  }
+
+  // Hover info (issue #38): with no type selected and a run active, the
+  // cursor reveals what it's over — an enemy tooltip (name/HP/speed/damage)
+  // or, when no enemy is under the cursor, a placed tower's stats tooltip
+  // (name+level, damage, fire rate, range/special). Cursor position is
+  // re-picked every frame, so moving enemies walk in and out from under a
+  // still cursor.
+  if (!state.selectedType && !state.gameOver && state.hoverPos) {
+    const e = enemyAt(state.hoverPos.x, state.hoverPos.y);
+    if (e) {
+      drawEnemyInfo(ctx, e);
+    } else {
+      const T = CONFIG.TILE_SIZE;
+      const tw = towerAt(Math.floor(state.hoverPos.x / T), Math.floor(state.hoverPos.y / T));
+      if (tw) drawTowerInfo(ctx, tw);
+    }
   }
 
   // HUD strip (DOM, above the canvas — issue #10): run stats at a glance;
