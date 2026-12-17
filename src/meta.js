@@ -12,6 +12,11 @@ export const meta = {
     baseHp: 0,
     towerDamage: 0,
     spawnRate: 0,
+    gunRate: 0,
+    sniperRange: 0,
+    splashSize: 0,
+    frostFocus: 0,
+    pyroUnlock: 0,
   },
 };
 
@@ -62,6 +67,33 @@ export function spawnMul() {
 export function hpScale(timeSec) {
   const minutes = timeSec / 60;
   return Math.pow(1 + CONFIG.ENEMY_HP_SCALE_PER_MIN * minutes, CONFIG.ENEMY_HP_SCALE_EXP);
+}
+
+/**
+ * Stat multiplier from the per-tower mastery upgrades (issue #14): linear in
+ * level, like the global towerDamage bonus, and stacked on top of the
+ * tower's own upgrade-level scaling in Tower.effectiveStats().
+ */
+export function masteryMul(typeName, stat) {
+  let mul = 1;
+  for (const [key, d] of Object.entries(CONFIG.META_UPGRADES)) {
+    if (d.tower === typeName && d.stat === stat) {
+      mul += d.perLevel * (meta.levels[key] || 0);
+    }
+  }
+  return mul;
+}
+
+/**
+ * Whether a tower type is available: types marked with an `unlock` meta
+ * upgrade (Pyro) require it to be purchased; everything else is always
+ * available.
+ */
+export function isTowerUnlocked(typeName) {
+  for (const [key, d] of Object.entries(CONFIG.META_UPGRADES)) {
+    if (d.unlock === typeName) return (meta.levels[key] || 0) >= 1;
+  }
+  return true;
 }
 
 /**
