@@ -110,16 +110,21 @@ export function initShop(root, state, actions) {
       ? `Best run: ${fmtClock(meta.records.bestTime)} · ${meta.records.bestKills} kills`
       : '';
 
-    // Tower buttons: highlight selected, dim unaffordable. Pyro only shows
-    // once its meta unlock has been purchased (issue #14).
+    // Tower buttons: highlight selected; unaffordable costs turn red and the
+    // button disables — EXCEPT for the currently selected type, which must
+    // stay clickable so it can be clicked away again (a disabled button
+    // swallows the deselect click). Pyro only shows once its meta unlock has
+    // been purchased (issue #14).
     const pyroUnlocked = isTowerUnlocked('pyro');
     towerButtons.pyro.style.display = pyroUnlocked ? '' : 'none';
     towerHint.textContent = pyroUnlocked ? 'Towers (keys 1-5)' : 'Towers (keys 1-4)';
     for (const name of SHOP_TOWERS) {
       const btn = towerButtons[name];
       const type = TOWER_TYPES[name];
+      const affordable = state.credits >= type.cost;
       btn.classList.toggle('selected', state.selectedType === name);
-      btn.disabled = state.credits < type.cost;
+      btn.classList.toggle('unaffordable', !affordable);
+      btn.disabled = !affordable && state.selectedType !== name;
     }
 
     // Selected tower / placing panel (issue #32): a placed tower's live
