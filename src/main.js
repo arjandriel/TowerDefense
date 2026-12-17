@@ -3,7 +3,7 @@ import { generateMap, TILE } from './map.js';
 import { Enemy } from './enemy.js';
 import { Tower, TOWER_TYPES, MAX_LEVEL } from './tower.js';
 import { updateProjectiles, drawProjectiles } from './projectile.js';
-import { initShop } from './ui.js';
+import { initShop, towerStatLines } from './ui.js';
 import { initGameOver } from './gameover.js';
 import { initResume } from './resume.js';
 import { saveGame, saveMetaOnly, loadSave, clearSave, applyMeta, restoreRun, SAVE_INTERVAL_MS } from './save.js';
@@ -440,21 +440,11 @@ function enemyAt(x, y) {
 }
 
 /**
- * Small tooltip beside the hovered enemy (issue #38): name, current/max HP
- * and its EFFECTIVE speed + damage. The speed tracks difficulty live
- * (speedMul × difficulty) and max HP shows the time scaling enemies spawn
- * with — both answers to "does it change with difficulty?" visibly, per
- * enemy.
+ * Shared info box (issue #38): dark panel beside an anchor point with styled
+ * text lines — used by the enemy and tower hover tooltips. Flips to the left
+ * of the anchor near the right edge and stays inside the canvas.
  */
-function drawEnemyInfo(ctx, e) {
-  const diff = difficulty();
-  const frac = e.maxHp > 0 ? e.hp / e.maxHp : 0;
-  const hpColor = frac > 0.5 ? '#5fd068' : frac > 0.25 ? '#d8a24a' : '#d84a4a';
-  const lines = [
-    { text: e.type.name, font: 'bold 11px monospace', color: CONFIG.COLORS.hudText },
-    { text: `HP ${Math.ceil(e.hp)}/${Math.ceil(e.maxHp)}`, font: '11px monospace', color: hpColor },
-    { text: `Speed ${(e.type.speedMul * diff).toFixed(1)}x  Dmg ${e.type.damage}`, font: '11px monospace', color: CONFIG.COLORS.hudText },
-  ];
+function drawInfoBox(ctx, lines, anchorX, anchorY) {
   const pad = 5;
   const lh = 13;
   let w = 0;
@@ -464,10 +454,9 @@ function drawEnemyInfo(ctx, e) {
   }
   w += pad * 2;
   const h = lines.length * lh + 6;
-  // Beside the enemy, flipping left near the right edge; kept inside the canvas.
-  let bx = e.x + 16;
-  if (bx + w > canvas.width - 2) bx = e.x - 16 - w;
-  const by = Math.max(2, Math.min(canvas.height - h - 2, e.y - h / 2));
+  let bx = anchorX + 16;
+  if (bx + w > canvas.width - 2) bx = anchorX - 16 - w;
+  const by = Math.max(2, Math.min(canvas.height - h - 2, anchorY - h / 2));
 
   ctx.fillStyle = 'rgba(13, 20, 32, 0.92)';
   ctx.fillRect(bx, by, w, h);
@@ -479,6 +468,35 @@ function drawEnemyInfo(ctx, e) {
     ctx.fillStyle = ln.color;
     ctx.fillText(ln.text, bx + pad, by + 13 + i * lh);
   });
+}
+
+/**
+ * Enemy hover tooltip (issue #38): name, current/max HP and its EFFECTIVE
+ * speed + damage. The speed tracks difficulty live (speedMul × difficulty)
+ * and max HP shows the time scaling enemies spawn with — both answer
+ * "does it change with difficulty?" visibly, per enemy.
+ */
+function drawEnemyInfo(ctx, e) {
+  const diff = difficulty();
+  const frac = e.maxHp > 0 ? e.hp / e.maxHp : 0;
+  const hpColor = frac > 0.5 ? '#5fd068' : frac > 0.25 ? '#d8a24a' : '#d84a4a';
+  drawInfoBox(ctx, [
+    { text: e.type.name, font: 'bold 11px monospace', color: CONFIG.COLORS.hudText },
+    { text: `HP ${Math.ceil(e.hp)}/${Math.ceil(e.maxHp)}`, font: '11px monospace', color: hpColor },
+    { text: `Speed ${(e.type.speedMul * diff).toFixed(1)}x  Dmg ${e.type.damage}`, font: '11px monospace', color: CONFIG.COLORS.hudText },
+  ], e.x, e.y);
+}
+
+/**
+ * Tower hover tooltip (issue #38 follow-up): name + level and the tower's
+ * stats — damage, fire rate, range and its special (splash/slow/burn) —
+ * the same lines the sidebar panel shows, including mastery bonuses.
+ */
+function drawTowerInfo(ctx, tw) {
+  drawInfoBox(ctx, [
+    { text: `${tw.type.name} — Lv ${tw.level}`, font: 'bold 11px monospace', color: CONFIG.COLORS.hudText },
+    ...towerStatLines(tw).map((text) => ({ text, font: '11px monospace', color: CONFIG.COLORS.hudText })),
+  ], tw.x, tw.y);
 }
 
 function render() {
@@ -527,13 +545,21 @@ function render() {
     ctx.fillText(f.text, f.x - 8, f.y - 14 - 16 * t);
   }
 
-  // Enemy hover info (issue #38): hovering an enemy (and not placing a
-  // tower) shows a small tooltip with its name, current/max HP and its
-  // effective speed + damage — the speed tracks difficulty live, and max HP
-  // shows the time scaling enemies spawn with.
+  // Hover info (issue #38): with no type selected and a run active, the
+  // cursor reveals what it's over — an enemy tooltip (name/HP/speed/damage)
+  // or, when no enemy is under the cursor, a placed tower's stats tooltip
+  // (name+level, damage, fire rate, range/special). Cursor position is
+  // re-picked every frame, so moving enemies walk in and out from under a
+  // still cursor.
   if (!state.selectedType && !state.gameOver && state.hoverPos) {
     const e = enemyAt(state.hoverPos.x, state.hoverPos.y);
-    if (e) drawEnemyInfo(ctx, e);
+    if (e) {
+      drawEnemyInfo(ctx, e);
+    } else {
+      const T = CONFIG.TILE_SIZE;
+      const tw = towerAt(Math.floor(state.hoverPos.x / T), Math.floor(state.hoverPos.y / T));
+      if (tw) drawTowerInfo(ctx, tw);
+    }
   }
 
   // HUD strip (DOM, above the canvas — issue #10): run stats at a glance;

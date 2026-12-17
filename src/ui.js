@@ -179,8 +179,11 @@ function fmtClock(sec) {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-/** Stat lines shared by the selected-tower and placing panels. */
-function statLines(tw) {
+/**
+ * Stat lines for a placed tower — shared by the sidebar panel and the map
+ * hover tooltip (issue #38 follow-up).
+ */
+export function towerStatLines(tw) {
   const s = tw.effectiveStats();
   const lines = [];
   if (tw.typeName === 'slow') {
@@ -197,7 +200,7 @@ function statLines(tw) {
 
 /** One-line stat summary for a tower at its current level. */
 function describeTower(tw) {
-  return [`${tw.type.name} — Lv ${tw.level}`, ...statLines(tw)].join('\n');
+  return [`${tw.type.name} — Lv ${tw.level}`, ...towerStatLines(tw)].join('\n');
 }
 
 /**
@@ -206,5 +209,5 @@ function describeTower(tw) {
  */
 function describePlacing(typeName) {
   const tw = new Tower(typeName, 0, 0); // throwaway instance: stats only
-  return [`${tw.type.name} — ${tw.type.cost} cr`, ...statLines(tw)].join('\n');
+  return [`${tw.type.name} — ${tw.type.cost} cr`, ...towerStatLines(tw)].join('\n');
 }
