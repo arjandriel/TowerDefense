@@ -41,6 +41,7 @@ export const CONFIG = {
   ENEMY_BASE_DAMAGE: 5, // HP lost when an enemy reaches the base
 
   // Enemies (spec section 4)
+  SPAWN_START_DELAY_MS: 10000, // setup delay before the first enemy spawns (issue #21)
   SPAWN_INTERVAL_MS: 2000, // new enemy every 2s (shrinks with difficulty, M5)
   ENEMY_SPEED: 40,         // px/sec at difficulty 1
   ENEMY_HP: 20,            // baseline HP at difficulty 1

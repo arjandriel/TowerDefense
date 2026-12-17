@@ -105,7 +105,7 @@ function simulate(seed, policy = 'spammer') {
     maxBaseHp: CONFIG.BASE_HP,
     enemiesSpawned: 0,
     enemiesKilled: 0,
-    spawnTimer: 0,
+    spawnTimer: CONFIG.SPAWN_START_DELAY_MS, // same setup delay as the game (issue #21)
     time: 0,
   };
   const spots = placementSpots(map);
