@@ -197,6 +197,17 @@ canvas#game {
   font-weight: 700;
 }
 
+/* Gem shop icons (issue #29): tiny inline SVGs beside labels */
+.overlay button svg {
+  vertical-align: -2px;
+  margin-right: 7px;
+}
+
+.overlay .credits svg {
+  vertical-align: -2px;
+  margin-right: 6px;
+}
+
 .overlay button {
   display: block;
   width: 100%;

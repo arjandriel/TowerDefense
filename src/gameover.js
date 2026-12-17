@@ -12,6 +12,46 @@ const STAT_LABELS = {
 };
 
 /**
+ * Tiny inline SVG icons for the gem shop (issue #29): one per meta upgrade
+ * plus a gem for the balance label. Drawn programmatically in the game
+ * palette — no image assets, in keeping with the rest of the game.
+ */
+const SVG_OPEN = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">';
+const GEM_ICON =
+  SVG_OPEN +
+  '<path d="M7 1 L12 6.5 L7 13 L2 6.5 Z" fill="#d8a24a" stroke="#a87f35" stroke-width="0.8"/>' +
+  '<path d="M2 6.5 H12 M7 1 L4.9 6.5 L7 13 L9.1 6.5 Z" fill="none" stroke="#a87f35" stroke-width="0.7"/></svg>';
+const SHOP_ICONS = {
+  startCredits: GEM_ICON,
+  baseHp:
+    SVG_OPEN +
+    '<path d="M7 1.2 L12 3.2 V7 C12 9.8 10 11.8 7 12.8 C4 11.8 2 9.8 2 7 V3.2 Z" fill="#5fd068" stroke="#3a7a4a" stroke-width="0.8"/></svg>',
+  towerDamage:
+    SVG_OPEN +
+    '<path d="M7 1.5 L12 6.5 L9.3 6.5 L9.3 12.5 L4.7 12.5 L4.7 6.5 L2 6.5 Z" fill="#d84a4a" stroke="#8a2f2f" stroke-width="0.7"/></svg>',
+  spawnRate:
+    SVG_OPEN +
+    '<path d="M3 1.5 H11 L8 7 L11 12.5 H3 L6 7 Z" fill="#4aa6d8" stroke="#2a5a78" stroke-width="0.7"/></svg>',
+  gunRate:
+    SVG_OPEN +
+    '<path d="M7 1.5 C8.3 3.2 9.3 4.4 9.3 6 V12.5 H4.7 V6 C4.7 4.4 5.7 3.2 7 1.5 Z" fill="#d8a24a" stroke="#8a6a2a" stroke-width="0.7"/></svg>',
+  sniperRange:
+    SVG_OPEN +
+    '<circle cx="7" cy="7" r="4" fill="none" stroke="#4aa6d8" stroke-width="1.3"/>' +
+    '<path d="M7 0.8 V3.4 M7 10.6 V13.2 M0.8 7 H3.4 M10.6 7 H13.2" stroke="#4aa6d8" stroke-width="1.3"/></svg>',
+  splashSize:
+    SVG_OPEN +
+    '<circle cx="7" cy="7" r="2.6" fill="#c075d8"/>' +
+    '<path d="M7 0.8 V3 M7 11 V13.2 M0.8 7 H3 M11 7 H13.2 M2.9 2.9 L4.5 4.5 M9.5 9.5 L11.1 11.1 M11.1 2.9 L9.5 4.5 M4.5 9.5 L2.9 11.1" stroke="#8f4a9e" stroke-width="1.2"/></svg>',
+  frostFocus:
+    SVG_OPEN +
+    '<path d="M7 1 V13 M1.9 4 L12.1 10 M12.1 4 L1.9 10" stroke="#8cc8ff" stroke-width="1.3" stroke-linecap="round"/></svg>',
+  pyroUnlock:
+    SVG_OPEN +
+    '<path d="M7 1.5 C9 4 10.5 5.5 10.5 8 A3.5 3.5 0 0 1 3.5 8 C3.5 5.5 5 4 7 1.5 Z" fill="#e0763a" stroke="#9a4f22" stroke-width="0.7"/></svg>',
+};
+
+/**
  * Game-over overlay (spec sections 5 & 10): shows run stats, the gem
  * award, the gem shop (permanent upgrades bought with gems), and a
  * "New run" button. Built once; show()/hide() toggle it.
@@ -100,15 +140,18 @@ export function initGameOver(root, actions) {
 
   /** Sync stats/shop labels from live state. */
   function refresh() {
-    metaBalance.textContent = `Gems: ${meta.credits}`;
+    metaBalance.innerHTML = `${GEM_ICON} Gems: ${meta.credits}`;
     for (const key of Object.keys(metaButtons)) {
       const d = CONFIG.META_UPGRADES[key];
       const lvl = meta.levels[key];
       const cost = metaCost(key);
       const btn = metaButtons[key];
-      btn.textContent = cost === null
+      const label = cost === null
         ? `${d.name}: ${currentText(key)} (max)`
         : `Buy ${d.name} (${perLevelText(key)}) — ${cost} g`;
+      // Icon + label (issue #29). Labels come from static CONFIG strings,
+      // so innerHTML carries no injection risk.
+      btn.innerHTML = `${SHOP_ICONS[key] || ''}<span>${label}</span>`;
       btn.disabled = cost === null || meta.credits < cost;
     }
   }
