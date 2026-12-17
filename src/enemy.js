@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { masteryMul } from './meta.js';
 
 /**
  * Enemy types (spec section 4). M2 spawns only Grunts; Tank/Scout/Swarm
@@ -100,9 +101,10 @@ export class Enemy {
     // while inside it), so enemies keep glowing briefly once out of range.
     this.burn = Math.max(0, this.burn - dtMs / 450);
     // Venom stacks tick: every stack damages per second while the timer runs
+    // ("Venom potency" mastery scales the per-stack dps)
     if (this.venomTime > 0) {
       this.venomTime -= dtMs;
-      this.hp -= this.venomStacks * CONFIG.VENOM_DPS * (dtMs / 1000);
+      this.hp -= this.venomStacks * CONFIG.VENOM_DPS * masteryMul('venom', 'venomDps') * (dtMs / 1000);
       if (this.venomTime <= 0) {
         this.venomTime = 0;
         this.venomStacks = 0;

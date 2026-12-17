@@ -79,10 +79,13 @@ Difficulty = `1 + minutesAlive × 0.4`, and it scales enemy HP (`(1 + 0.25·min)
 | Sniper optics | +10% sniper range | 5 |
 | Splash payload | +15% splash AoE radius | 5 |
 | Frost focus | +10% slow radius | 5 |
+| Tesla chaining | +1 chain target (3 → 8) | 5 |
+| Stun focus | +10% Concussion stun duration | 5 |
+| Venom potency | +10% venom dps per stack | 5 |
 | Board size | +1 tile board width & height (+1 min route length) | 10 |
 | Pyro tower | Unlocks the Pyro burn tower | 1 |
 
-Per-tower mastery upgrades multiply on top of the tower's own upgrade levels.
+Per-tower mastery upgrades stack on top of the tower's own upgrade levels (Tesla chaining adds flat chain targets; the rest are percentage bonuses).
 
 ## Saving
 

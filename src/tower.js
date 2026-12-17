@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { play } from './audio.js';
-import { masteryMul, isTowerUnlocked } from './meta.js';
+import { masteryMul, masteryAdd, isTowerUnlocked } from './meta.js';
 
 /**
  * Tower types (spec section 6). Ranges are in pixels; 1 tile = 32px.
@@ -108,6 +108,10 @@ export class Tower {
       slow: Math.max(0.25, (t.slow || 0) - 0.1 * lvl),
       radius: Math.round((t.radius || 0) * (1 + 0.1 * lvl) * m('radius')),
       dps: t.dps ? t.dps * m('dps') : 0, // Pyro burn aura (issue #14)
+      // Tesla chain targets: flat mastery bonus (+1/level, "Tesla chaining")
+      chains: t.chains ? t.chains + masteryAdd(this.typeName, 'chains') : 0,
+      // Concussion stun duration: multiplicative mastery ("Stun focus")
+      stunMs: t.stunMs ? t.stunMs * m('stunMs') : 0,
     };
   }
 
@@ -175,7 +179,7 @@ export class Tower {
         for (const enemy of enemies) {
           const d = Math.hypot(enemy.x - this.x, enemy.y - this.y);
           if (d > stats.radius) continue;
-          enemy.stun = Math.max(enemy.stun, this.type.stunMs);
+          enemy.stun = Math.max(enemy.stun, stats.stunMs);
           // Knock back along the enemy's current heading (enemy.js tracks it)
           const len = Math.hypot(enemy.dirX, enemy.dirY);
           if (len > 0) {
@@ -221,8 +225,9 @@ export class Tower {
       kind: this.typeName, // projectile visual, drawn per-type in projectile.js
       level: this.level,   // bullet size scales with it (projectile.js)
       // Tesla chaining (projectile.js): jumps left after this hit + enemies
-      // already zapped, so no enemy is hit twice per bolt.
-      chains: this.type.chains ? this.type.chains - 1 : 0,
+      // already zapped, so no enemy is hit twice per bolt. Mastery levels
+      // ("Tesla chaining") add flat chain targets.
+      chains: stats.chains ? stats.chains - 1 : 0,
       hit: [],
       chainRadius: this.type.chainRadius,
       chainFalloff: this.type.chainFalloff,

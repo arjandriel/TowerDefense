@@ -144,10 +144,13 @@ Two currencies:
   | Sniper optics | +10% sniper range | 5 |
   | Splash payload | +15% splash AoE radius | 5 |
   | Frost focus | +10% slow radius | 5 |
+  | Tesla chaining | +1 chain target (flat; 3 → 8 at max) | 5 |
+  | Stun focus | +10% Concussion stun duration | 5 |
+  | Venom potency | +10% venom dps per stack | 5 |
   | Board size | +1 tile board width & height per level (grid grows 24×16 → 34×26; also +1 minimum route length — see section 3) | 10 |
   | Pyro tower | Unlocks the Pyro burn tower (issue #14) | 1 |
 
-  The per-tower mastery upgrades (issue #14) multiply on top of the tower's own upgrade-level scaling in `Tower.effectiveStats()` (linear in level, like tower damage); the unlock marks a tower type as available in the shop and on the number keys.
+  The per-tower mastery upgrades (issue #14) stack on top of the tower's own upgrade-level scaling in `Tower.effectiveStats()` — multiplicative (`masteryMul`) for stat bonuses, or flat/additive (`masteryAdd`, `flat: true` entries) for whole-unit counts like Tesla chain targets. Unlocks mark a tower type as available in the shop and on the number keys.
 
 ## 8. Difficulty Scaling
 

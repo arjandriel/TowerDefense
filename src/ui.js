@@ -202,9 +202,9 @@ export function towerStatLines(tw) {
   } else if (tw.typeName === 'tesla') {
     lines.push(`Damage: ${s.damage}  Range: ${Math.round(s.range / CONFIG.TILE_SIZE)} tiles`);
     lines.push(`Fire rate: ${s.fireRate.toFixed(1)}/s`);
-    lines.push(`Chains: ${tw.type.chains} targets, -${Math.round((1 - tw.type.chainFalloff) * 100)}% per jump`);
+    lines.push(`Chains: ${s.chains} targets, -${Math.round((1 - tw.type.chainFalloff) * 100)}% per jump`);
   } else if (tw.typeName === 'concussion') {
-    lines.push(`Stun: ${(tw.type.stunMs / 1000).toFixed(2)}s  Radius: ${Math.round(s.radius / CONFIG.TILE_SIZE)} tiles`);
+    lines.push(`Stun: ${(s.stunMs / 1000).toFixed(2)}s  Radius: ${Math.round(s.radius / CONFIG.TILE_SIZE)} tiles`);
     lines.push(`Pulse: every ${tw.type.pulseMs / 1000}s  Knockback: 1 tile`);
   } else if (tw.typeName === 'venom') {
     lines.push(`Damage: ${s.damage}  Range: ${Math.round(s.range / CONFIG.TILE_SIZE)} tiles`);

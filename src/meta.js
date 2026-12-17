@@ -18,6 +18,9 @@ export const meta = {
     frostFocus: 0,
     pyroUnlock: 0,
     boardSize: 0,
+    teslaChain: 0,
+    concussionStun: 0,
+    venomPotency: 0,
   },
   // Personal-best tracking (issue #13): updated at game over, persisted with
   // the rest of the meta state. Old saves without `records` default to 0.
@@ -116,6 +119,21 @@ export function masteryMul(typeName, stat) {
     }
   }
   return mul;
+}
+
+/**
+ * Flat (additive) mastery bonus for a tower type + stat — the twin of
+ * masteryMul for stats that count whole units (Tesla chain targets:
+ * +1 per level). Entries opt in with `flat: true`.
+ */
+export function masteryAdd(typeName, stat) {
+  let add = 0;
+  for (const [key, d] of Object.entries(CONFIG.META_UPGRADES)) {
+    if (d.tower === typeName && d.stat === stat && d.flat) {
+      add += d.perLevel * (meta.levels[key] || 0);
+    }
+  }
+  return add;
 }
 
 /**
