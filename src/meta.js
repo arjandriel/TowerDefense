@@ -17,6 +17,7 @@ export const meta = {
     splashSize: 0,
     frostFocus: 0,
     pyroUnlock: 0,
+    boardSize: 0,
   },
   // Personal-best tracking (issue #13): updated at game over, persisted with
   // the rest of the meta state. Old saves without `records` default to 0.
@@ -49,6 +50,7 @@ export function resetMeta() {
   for (const key of Object.keys(meta.levels)) meta.levels[key] = 0;
   meta.records.bestTime = 0;
   meta.records.bestKills = 0;
+  applyBoardSize(); // factory reset shrinks the board back (issue #35)
 }
 
 /** Buy one level of a meta upgrade if affordable. Returns true on success. */
@@ -57,7 +59,20 @@ export function buyMeta(key) {
   if (cost === null || meta.credits < cost) return false;
   meta.credits -= cost;
   meta.levels[key]++;
+  applyBoardSize(); // board size changes the runtime grid (issue #35)
   return true;
+}
+
+/**
+ * Sync the runtime grid size (CONFIG.GRID_W/H) with the Board size upgrade
+ * level (issue #35): +1 tile per dimension per level. Must run whenever meta
+ * levels change (load, purchase, factory reset) and BEFORE any map
+ * generation, save validation or canvas sizing.
+ */
+export function applyBoardSize() {
+  const lvl = meta.levels.boardSize || 0;
+  CONFIG.GRID_W = CONFIG.BASE_GRID_W + lvl;
+  CONFIG.GRID_H = CONFIG.BASE_GRID_H + lvl;
 }
 
 // --- Effects applied to a new run -------------------------------------------

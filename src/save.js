@@ -125,6 +125,14 @@ export function loadSave() {
     clearSave();
     return null;
   }
+  // Board size (issue #35) affects bounds validation: derive it from the
+  // save's own meta levels BEFORE checking, clamped like applyMeta does.
+  const rawLvl = obj?.meta?.levels?.boardSize;
+  const boardLvl = Number.isFinite(rawLvl)
+    ? Math.max(0, Math.min(CONFIG.META_UPGRADES.boardSize.maxLevel, Math.floor(rawLvl)))
+    : 0;
+  CONFIG.GRID_W = CONFIG.BASE_GRID_W + boardLvl;
+  CONFIG.GRID_H = CONFIG.BASE_GRID_H + boardLvl;
   if (!isValidSave(obj)) {
     clearSave();
     return null;

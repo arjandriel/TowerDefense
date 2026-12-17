@@ -102,6 +102,10 @@ for (let i = 0; i < count; i++) {
       fail(seed, `route ${r} does not start at a spawn`);
     }
     if (tiles.length < 8) fail(seed, `route ${r} degenerate (${tiles.length} tiles)`);
+    // Minimum route length (issue #35)
+    if (tiles.length < CONFIG.MIN_PATH_LENGTH) {
+      fail(seed, `route ${r} shorter than the ${CONFIG.MIN_PATH_LENGTH}-tile minimum (${tiles.length})`);
+    }
     if (corners(tiles) < 4) fail(seed, `route ${r} has ${corners(tiles)} corners (< 4)`);
     // In bounds, no self-intersection (except inside the base convergence
     // zone, where routes are allowed to merge — spec section 3)

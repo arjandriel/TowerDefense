@@ -46,6 +46,10 @@ const SHOP_ICONS = {
   frostFocus:
     SVG_OPEN +
     '<path d="M7 1 V13 M1.9 4 L12.1 10 M12.1 4 L1.9 10" stroke="#8cc8ff" stroke-width="1.3" stroke-linecap="round"/></svg>',
+  boardSize:
+    SVG_OPEN +
+    '<rect x="2" y="2" width="10" height="10" rx="1" fill="none" stroke="#9fb3c8" stroke-width="1.3"/>' +
+    '<path d="M7 2 V12 M2 7 H12" stroke="#9fb3c8" stroke-width="0.9"/></svg>',
   pyroUnlock:
     SVG_OPEN +
     '<path d="M7 1.5 C9 4 10.5 5.5 10.5 8 A3.5 3.5 0 0 1 3.5 8 C3.5 5.5 5 4 7 1.5 Z" fill="#e0763a" stroke="#9a4f22" stroke-width="0.7"/></svg>',
@@ -116,6 +120,7 @@ export function initGameOver(root, actions) {
     const d = CONFIG.META_UPGRADES[key];
     if (d.unlock) return `Unlock the ${TOWER_TYPES[d.unlock].name} tower`;
     if (d.tower) return `+${Math.round(d.perLevel * 100)}% ${TOWER_TYPES[d.tower].name} ${STAT_LABELS[d.stat]}`;
+    if (d.unit === 'tile') return `+${d.perLevel} tile bigger board (W & H)`;
     if (d.unit === '%') return `${Math.round(d.perLevel * 100)}% ${key === 'spawnRate' ? 'slower spawns' : 'damage'}`;
     return `+${d.perLevel} ${key === 'startCredits' ? 'credits' : 'HP'}`;
   }
@@ -130,6 +135,7 @@ export function initGameOver(root, actions) {
         ? 'none'
         : `+${Math.round(d.perLevel * lvl * 100)}% ${TOWER_TYPES[d.tower].name} ${STAT_LABELS[d.stat]}`;
     }
+    if (d.unit === 'tile') return lvl === 0 ? 'none' : `+${lvl} tiles on board (W & H)`;
     if (lvl === 0) return 'none';
     return key === 'spawnRate'
       ? `${Math.round((1 - Math.pow(1 - d.perLevel, lvl)) * 100)}% slower spawns`

@@ -74,6 +74,7 @@ Difficulty = `1 + minutesAlive × 0.4`, and it scales enemy HP (`(1 + 0.25·min)
 | Sniper optics | +10% sniper range | 5 |
 | Splash payload | +15% splash AoE radius | 5 |
 | Frost focus | +10% slow radius | 5 |
+| Board size | +1 tile board width & height (+1 min route length) | 10 |
 | Pyro tower | Unlocks the Pyro burn tower | 1 |
 
 Per-tower mastery upgrades multiply on top of the tower's own upgrade levels.

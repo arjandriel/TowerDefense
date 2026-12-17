@@ -62,6 +62,7 @@ The originally proposed `economy.js` was not needed: economy logic lives in
 - **Base guarantee:** the base tile is always the LAST tile of every route, appearing exactly once. On the base column a route only slides toward the base row — it can never walk *through* the base and continue.
 - **Spacing guarantee:** every path tile keeps at least one free (buildable) 4-neighbor — no two path tiles may touch, so there is always room for a tower next to any path. Exception: inside a 3-tile radius of the base, routes are allowed to converge and share tiles (spec: "except near the base").
 - Paths must never overlap or self-intersect outside the convergence zone.
+- **Minimum route length (issue #35):** every generated route is at least `MIN_PATH_LENGTH` (35) tiles — the Board size upgrade level adds +1 per level to the minimum. (The issue suggested +3/level; measurement over 4000 `buildRoute` calls per level showed +3 collapses generation on big boards — 0.4% success at level 5, 0.03% at level 10, because long routes need dense lateral weaving that self-intersects — while +1 stays healthy at 6–9% and keeps the 54-tile fallback map rule-compliant. The knob is `MIN_PATH_LENGTH_PER_BOARD_LEVEL` in `config.js`.)
 - Validation: re-generate (up to N attempts, base rerolled and spawns resampled each attempt) if a route is degenerate (too short), loops, violates spacing/base guarantees, or has fewer than 4 corners; keep the best attempt (most routes); fall back to a fixed horizontal serpentine (rows 1/7/13, columns 4/9/14/19/23 — 10 corners, spacing-valid by construction) if all attempts fail. `node tools/map-check.mjs` verifies all of these invariants over hundreds of generated maps.
 - Every path tile is a "no-build" tile; remaining tiles are buildable.
 - Rendering: dark background; buildable tiles in a subtle **checkerboard** (two shades) so free tiles read clearly; brown path tiles; red spawn tiles; base tile that shifts **green → amber → red** with the base's remaining HP (issue #31); faint 1px grid lines (every stroke site sets its own `lineWidth` — canvas context state leaks between frames otherwise).
@@ -140,6 +141,7 @@ Two currencies:
   | Sniper optics | +10% sniper range | 5 |
   | Splash payload | +15% splash AoE radius | 5 |
   | Frost focus | +10% slow radius | 5 |
+  | Board size | +1 tile board width & height per level (grid grows 24×16 → 34×26; also +1 minimum route length — see section 3) | 10 |
   | Pyro tower | Unlocks the Pyro burn tower (issue #14) | 1 |
 
   The per-tower mastery upgrades (issue #14) multiply on top of the tower's own upgrade-level scaling in `Tower.effectiveStats()` (linear in level, like tower damage); the unlock marks a tower type as available in the shop and on the number keys.
@@ -185,6 +187,6 @@ Post-M7 polish (bundled into the shipped build): Field→Slow rename with legacy
 
 ## 12. Notes & defaults
 
-- Grid size 24×16 @ 32px — can be resized in `config.js`.
+- Base grid 24×16 @ 32px (`BASE_GRID_W/H` in `config.js`); the **Board size** meta upgrade grows the runtime grid (+1 tile per dimension per level, issue #35) — `CONFIG.GRID_W/H` are runtime values synced by `meta.applyBoardSize()`, and the canvas resizes with them.
 - All numbers in this spec are the **shipped defaults**, tuned and verified with `tools/balance-sim.mjs` (M7). `config.js` carries the balance-provenance notes; re-run the sim after any tuning change.
 - No multiplayer, no leaderboard, no accounts.
