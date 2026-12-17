@@ -19,7 +19,7 @@ An endless tower defense game that runs in the browser using **Vanilla JavaScrip
 | Language | Vanilla JS (ES modules) |
 | Rendering | HTML5 `<canvas>`, fixed 60 fps ticks via `requestAnimationFrame` (accumulator loop, max 5 ticks per frame, accumulated time dropped after a stall) |
 | State | Plain JS objects; save/restore to `localStorage` |
-| Serving | Any static server (e.g. `npx serve` or VS Code Live Server) |
+| Serving | Any static server (e.g. `npx serve` or VS Code Live Server); also published via **GitHub Pages** at `arjandriel.github.io/TowerDefense` (issue #15), served straight from the repo |
 | Assets | Programmatic drawing (shapes/gradients), no external images |
 | Audio | WebAudio-synthesized blips (no files): shoot / hit / kill / leak / place / sell / upgrade / repair / error / meta-buy / game-over. Rapid repeats are throttled per sound; mute toggle (`M`) persisted in `localStorage` |
 | Tooling | `tools/balance-sim.mjs` — headless balance simulation; all game modules are DOM-free and importable in Node |
@@ -88,11 +88,11 @@ The originally proposed `economy.js` was not needed: economy logic lives in
 
 - Base HP: **100** at run start (+25 per meta upgrade level, max 5 levels → 225).
 - HP shown as a bar + number at the bottom-left of the canvas; the bar shifts green → amber → red as HP drops.
-- HP 0 → run over: game-over screen shows time survived / enemies killed / enemies leaked; award gems = `floor(enemiesKilled / 10 + difficultyMinutes × 3)`, where `difficultyMinutes = M + 0.2·M²` is the time-integral of difficulty (`M` = minutes alive) — time is weighted by difficulty, so surviving hard minutes pays more than easy ones (issue #3). The award is banked to the save immediately (the dead run is dropped), then the gem shop and "New run" button are shown.
+- HP 0 → run over: game-over screen shows time survived / enemies killed / enemies leaked; award gems = `floor(enemiesKilled / 10 + difficultyMinutes × 3)`, where `difficultyMinutes = M + 0.2·M²` is the time-integral of difficulty (`M` = minutes alive) — time is weighted by difficulty, so surviving hard minutes pays more than easy ones (issue #3). Personal bests (longest run, most kills) are updated at game over and the screen shows **NEW RECORD** (green) or the current best run (issue #13). The award is banked to the save immediately (the dead run is dropped), then the gem shop and "New run" button are shown.
 
 ## 6. Towers
 
-Purchaseable tower types (drawn as distinct canvas shapes; shop order = number keys 1–4):
+Purchaseable tower types (drawn as distinct canvas shapes; shop order = number keys 1–4, plus 5 for Pyro once unlocked):
 
 | Tower | Cost | Behavior |
 |---|---|---|
@@ -100,6 +100,7 @@ Purchaseable tower types (drawn as distinct canvas shapes; shop order = number k
 | Sniper | 120 | Long range, slow fire, high damage |
 | Splash | 100 | Area damage around hit point, with an expanding splash-ring visual |
 | Slow | 80 | No damage; slows enemies in radius; emits a pulsing **wave ring** (icy-blue ping expanding to its full radius, repeating) so its area of effect is visible even when the tower isn't selected |
+| Pyro | 150 | Burn aura (issue #14): continuous 12 dps to **every** enemy in radius, no projectiles; hot-orange pulse ring shows the aura; unlocked once via the "Pyro tower" meta upgrade (250 mc) |
 
 > The Slow tower was called **Field** in early milestones. Saves written
 > before the rename are migrated on load (`normalizeTypeName()` maps
@@ -109,8 +110,8 @@ Purchaseable tower types (drawn as distinct canvas shapes; shop order = number k
 - **Upgrade cost:** `round(cost × 0.6 × currentLevel)` (Gun: 30 cr, then 60 cr). Max level 3.
 - **Placement:** select a type (shop button or keys 1–4) → click an empty buildable tile. While a type is selected, hovering the map shows a **ghost preview**: the tower drawn semi-transparent on the hovered tile plus the range ring it would cover (issue #5) — white/normal when the tile is buildable and affordable, a red tile wash + red ring otherwise. The placed tower is **auto-selected**, so the upgrade/sell panel and its range ring appear immediately. Towers can't sit on paths.
 - **Selling:** right-click a tower (or use the panel's Sell button) for 60% of invested cost (base cost + all upgrade costs paid so far).
-- **Shapes:** every type has its own silhouette — Gun: square base, Sniper: diamond, Splash: hexagon with a lighter center dome, Slow: circle with an inner core. Shooter barrels rotate toward the tower's current target (visual only; the aim angle defaults to "up" after a save/load).
-- **Targeting:** shooters pick the enemy with the highest `pathIndex` in range — i.e. the one closest to the base — and fire projectiles at 250 px/s. Each shooter's projectile is visually distinct: the gun fires amber tracers with a short fading trail, the sniper a long thin blue streak with a bright head, the splash a purple orb with a pulsing glow (the Slow tower fires nothing). Bullet size scales with the firing tower's level (×1.0 / ×1.25 / ×1.5 at levels 1–3).
+- **Shapes:** every type has its own silhouette — Gun: square base, Sniper: diamond, Splash: hexagon with a lighter center dome, Slow: circle with an inner core, Pyro: upward triangle with a hot core. Shooter barrels rotate toward the tower's current target (visual only; the aim angle defaults to "up" after a save/load).
+- **Targeting:** shooters pick the enemy with the highest `pathIndex` in range — i.e. the one closest to the base — and fire projectiles at 250 px/s. Slow and Pyro towers instead affect everything inside their radius each tick (no projectiles). Each shooter's projectile is visually distinct: the gun fires amber tracers with a short fading trail, the sniper a long thin blue streak with a bright head, the splash a purple orb with a pulsing glow. Bullet size scales with the firing tower's level (×1.0 / ×1.25 / ×1.5 at levels 1–3).
 
 ## 7. Economy & Upgrades
 
@@ -124,16 +125,23 @@ Two currencies:
   - **Base repair:** +25 HP for 30 credits (repeatable; disabled at full HP).
 
 **Gems (permanent, saved across runs):**
-- Earned at game over (section 5); spent in the meta shop on the game-over screen.
+- Earned at game over (section 5); spent in the gem shop on the game-over screen.
 - While a run is active, the shop sidebar shows a live projection of the award — `floor(kills / 10 + (M + 0.2·M²) × 3)` with `M` = minutes alive (section 5) — as "This run: +N gems earned".
-- Level N of any upgrade costs 50 × N gems:
+- Level N of any upgrade costs 50 × N gems (the Pyro unlock is a one-time 250):
 
   | Upgrade | Effect per level | Max levels |
   |---|---|---|
   | Start credits | +100 starting credits | 5 |
   | Base HP | +25 base HP | 5 |
-  | Tower damage | +5% damage (all shooters) | 8 |
+  | Tower damage | +5% damage (all towers, including the Pyro burn) | 8 |
   | Enemy spawn rate | spawn interval × 1/0.95 (≈ −5% spawn rate, compounding) | 5 |
+  | Gun training | +10% gun fire rate | 5 |
+  | Sniper optics | +10% sniper range | 5 |
+  | Splash payload | +15% splash AoE radius | 5 |
+  | Frost focus | +10% slow radius | 5 |
+  | Pyro tower | Unlocks the Pyro burn tower (issue #14) | 1 |
+
+  The per-tower mastery upgrades (issue #14) multiply on top of the tower's own upgrade-level scaling in `Tower.effectiveStats()` (linear in level, like tower damage); the unlock marks a tower type as available in the shop and on the number keys.
 
 ## 8. Difficulty Scaling
 
@@ -145,7 +153,7 @@ Two currencies:
 ## 9. Save / Load
 
 - One versioned JSON blob under the `tower-defense-save` key (`saveVersion: 1`, plus a `savedAt` timestamp):
-  - **Meta state:** gems + purchased upgrade levels.
+  - **Meta state:** gems + purchased upgrade levels + personal bests (`records.bestTime`/`bestKills`; absent in old saves → treated as 0).
   - **Run state** (`null` when the run is over): map (spawns/base/paths), towers (type/tile/level), enemies in flight (type/route/position/HP), credits, income level, base HP + max, spawn/kill counters, spawn timer, time alive. Projectiles are **not** saved (transient — towers simply re-fire after a load).
 - Auto-save every 5 seconds while a run is active, and on `beforeunload` (both skipped while the game is over or the resume overlay is pending). Meta state is banked immediately at game over and after every meta purchase.
 - On page load: meta is restored first; if a run exists, a "Save found" overlay offers **Continue run** or **Start new run**. While the overlay is up the game is fully paused (no updates, no autosave).
@@ -153,14 +161,14 @@ Two currencies:
 
 ## 10. UI
 
-- **HUD strip (DOM, directly above the canvas — issue #10):** `mm:ss · diff ×N.NN · kills · leaks · alive · income +N/s`. It used to be painted onto the top 24 px of the canvas, which covered the top grid row; it now lives in its own styled strip so the full grid is always visible.
+- **HUD strip (DOM, directly above the canvas — issue #10):** `mm:ss · diff ×N.NN · kills · leaks · alive · income +N/s`. It used to be painted onto the top 24 px of the canvas, which covered the top grid row; it now lives in its own styled strip so the full grid is always visible. While the live run beats the previous best time, the clock turns green and a `★ record` marker appears (issue #13).
 - **Base HP bar** bottom-left of the canvas with a numeric readout; a placement hint line sits just above it.
-- **Shop sidebar (right):** credits, gem balance, and a live "This run: +N gems earned" projection of the game-over award; tower buttons with costs (keys 1–4); selected-tower panel (live stats, Upgrade/Sell with costs); global upgrades (Income, Repair); New map (`R`) and Sound (`M`) buttons; controls hint.
+- **Shop sidebar (right):** credits, gem balance, a live "This run: +N gems earned" projection of the game-over award, and the personal best run line (time · kills, issue #13); tower buttons with costs (keys 1–4, plus Pyro on key 5 once unlocked — its button stays hidden until then, issue #14); selected-tower panel (live stats, Upgrade/Sell with costs); global upgrades (Income, Repair); New map (`R`) and Sound (`M`) buttons; controls hint.
 - **Kill floaters:** "+N cr" text drifts up and fades out (~0.9 s) on every kill.
 - **Placement preview:** while a tower type is selected, the hovered tile shows a semi-transparent ghost of the tower with its range ring (red when the tile isn't buildable/affordable).
-- **Game over screen:** stats + gem award + gem shop + "New run" button.
+- **Game over screen:** stats + personal-best line (green **NEW RECORD** with the previous best, or the current best run) + gem award + gem shop + "New run" button.
 - **Resume screen:** saved-run summary (time/kills/credits/routes) + "Continue run" / "Start new run".
-- **Controls:** `1–4` select/toggle tower type, click a free tile to place, click a tower to select it (range ring + shop panel; toggles off on second click), right-click a tower to sell, `Esc` cancels placement and selection, `M` toggles sound (persisted across sessions), `R` restarts (asks for confirmation if a run is active and older than 1 s).
+- **Controls:** `1–4` select/toggle tower type (`5` once Pyro is unlocked), click a free tile to place, click a tower to select it (range ring + shop panel; toggles off on second click), right-click a tower to sell, `Esc` cancels placement and selection, `M` toggles sound (persisted across sessions), `R` restarts (asks for confirmation if a run is active and older than 1 s).
 
 ## 11. Milestones (build order) — all complete
 

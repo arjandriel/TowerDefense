@@ -79,5 +79,13 @@ export const CONFIG = {
     baseHp:       { name: 'Base HP',       maxLevel: 5, costBase: 50, perLevel: 25,  unit: 'hp' },
     towerDamage:  { name: 'Tower damage',  maxLevel: 8, costBase: 50, perLevel: 0.05, unit: '%' },
     spawnRate:    { name: 'Enemy spawn rate', maxLevel: 5, costBase: 50, perLevel: 0.05, unit: '%', invert: true },
+    // Per-tower mastery upgrades (issue #14): `tower`+`stat` mark a stat
+    // multiplier applied in Tower.effectiveStats via meta.masteryMul().
+    gunRate:      { name: 'Gun training',   tower: 'gun',    stat: 'fireRate',     perLevel: 0.10, maxLevel: 5, costBase: 50 },
+    sniperRange:  { name: 'Sniper optics',  tower: 'sniper', stat: 'range',        perLevel: 0.10, maxLevel: 5, costBase: 50 },
+    splashSize:   { name: 'Splash payload', tower: 'splash', stat: 'splashRadius', perLevel: 0.15, maxLevel: 5, costBase: 50 },
+    frostFocus:   { name: 'Frost focus',    tower: 'slow',   stat: 'radius',       perLevel: 0.10, maxLevel: 5, costBase: 50 },
+    // One-time unlock for the Pyro aura tower (issue #14)
+    pyroUnlock:   { name: 'Pyro tower',     unlock: 'pyro',  perLevel: 1, maxLevel: 1, costBase: 250 },
   },
 };

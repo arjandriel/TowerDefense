@@ -1,10 +1,11 @@
 import { CONFIG } from './config.js';
 import { TOWER_TYPES, MAX_LEVEL } from './tower.js';
-import { meta, metaAward } from './meta.js';
+import { meta, metaAward, isTowerUnlocked } from './meta.js';
 import { isMuted } from './audio.js';
 
-// Tower buttons in this order; number keys 1-4 map onto them.
-const SHOP_TOWERS = ['gun', 'sniper', 'splash', 'slow'];
+// Tower buttons in this order; number keys 1-4 map onto them (5 = Pyro once
+// unlocked with meta-credits — issue #14; the button stays hidden until then).
+const SHOP_TOWERS = ['gun', 'sniper', 'splash', 'slow', 'pyro'];
 
 /**
  * Builds and manages the shop sidebar DOM.
@@ -31,10 +32,14 @@ export function initShop(root, state, actions) {
   root.appendChild(metaLabel);
   const earnedLabel = el('div', 'hint');
   root.appendChild(earnedLabel);
+  // Personal best (issue #13): so improving runs are visible at a glance
+  const bestLabel = el('div', 'hint');
+  root.appendChild(bestLabel);
 
   // --- Tower buttons --------------------------------------------------------
   const towerSection = el('div', 'section');
-  towerSection.appendChild(el('div', 'hint', 'Towers (keys 1-4)'));
+  const towerHint = el('div', 'hint', 'Towers (keys 1-4)');
+  towerSection.appendChild(towerHint);
   const towerButtons = {};
   for (const name of SHOP_TOWERS) {
     const type = TOWER_TYPES[name];
@@ -95,8 +100,16 @@ export function initShop(root, state, actions) {
     metaLabel.textContent = `Gems: ${meta.credits}`;
     // Live projection of the game-over award: what this run is worth so far
     earnedLabel.textContent = `This run: +${metaAward(state.enemiesKilled, state.time)} gems earned`;
+    // Personal best (issue #13)
+    bestLabel.textContent = meta.records.bestTime > 0
+      ? `Best run: ${fmtClock(meta.records.bestTime)} · ${meta.records.bestKills} kills`
+      : '';
 
-    // Tower buttons: highlight selected, dim unaffordable
+    // Tower buttons: highlight selected, dim unaffordable. Pyro only shows
+    // once its meta unlock has been purchased (issue #14).
+    const pyroUnlocked = isTowerUnlocked('pyro');
+    towerButtons.pyro.style.display = pyroUnlocked ? '' : 'none';
+    towerHint.textContent = pyroUnlocked ? 'Towers (keys 1-5)' : 'Towers (keys 1-4)';
     for (const name of SHOP_TOWERS) {
       const btn = towerButtons[name];
       const type = TOWER_TYPES[name];
@@ -144,12 +157,21 @@ export function initShop(root, state, actions) {
   return { refresh };
 }
 
+/** mm:ss clock format for the best-run label (issue #13). */
+function fmtClock(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
 /** One-line stat summary for a tower at its current level. */
 function describeTower(tw) {
   const s = tw.effectiveStats();
   const lines = [`${tw.type.name} — Lv ${tw.level}`];
   if (tw.typeName === 'slow') {
     lines.push(`Slow: ${Math.round((1 - s.slow) * 100)}%  Radius: ${Math.round(s.radius / CONFIG.TILE_SIZE)} tiles`);
+  } else if (tw.typeName === 'pyro') {
+    lines.push(`Burn: ${s.dps}/s  Radius: ${Math.round(s.radius / CONFIG.TILE_SIZE)} tiles`);
   } else {
     lines.push(`Damage: ${s.damage}  Range: ${Math.round(s.range / CONFIG.TILE_SIZE)} tiles`);
     lines.push(`Fire rate: ${s.fireRate.toFixed(1)}/s`);

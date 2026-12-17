@@ -27,6 +27,7 @@ function buildSave(state) {
     meta: {
       credits: meta.credits,
       levels: { ...meta.levels },
+      records: { ...meta.records }, // personal bests (issue #13)
     },
     run: state.gameOver
       ? null // run is over: keep meta only, drop the run (spec section 9)
@@ -146,7 +147,11 @@ export function saveMetaOnly() {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       saveVersion: SAVE_VERSION,
       savedAt: Date.now(),
-      meta: { credits: meta.credits, levels: { ...meta.levels } },
+      meta: {
+        credits: meta.credits,
+        levels: { ...meta.levels },
+        records: { ...meta.records },
+      },
       run: null,
     }));
   } catch {
@@ -172,6 +177,13 @@ export function applyMeta(savedMeta) {
     if (Number.isFinite(defLevel)) {
       meta.levels[key] = Math.max(0, Math.min(Math.floor(defLevel), CONFIG.META_UPGRADES[key].maxLevel));
     }
+  }
+  // Personal bests (issue #13): optional — saves from before records existed
+  // simply start from 0.
+  const rec = savedMeta.records;
+  if (rec) {
+    meta.records.bestTime = Number.isFinite(rec.bestTime) && rec.bestTime >= 0 ? rec.bestTime : 0;
+    meta.records.bestKills = Number.isFinite(rec.bestKills) && rec.bestKills >= 0 ? Math.floor(rec.bestKills) : 0;
   }
 }
 
