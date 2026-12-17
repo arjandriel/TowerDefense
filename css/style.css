@@ -119,6 +119,12 @@ canvas#game {
   color: #d8a24a;
 }
 
+/* Unaffordable cost in red. Also applies to the selected type's button —
+   that one stays clickable (not :disabled) so it can be clicked away again. */
+#shop button.unaffordable .cost {
+  color: #d84a4a;
+}
+
 #shop .section {
   border-top: 1px solid #2e3d4f;
   padding-top: 8px;
