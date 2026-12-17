@@ -125,7 +125,10 @@ export class Tower {
       const dmg = stats.dps * damageMul * (dtMs / 1000);
       for (const enemy of enemies) {
         const d = Math.hypot(enemy.x - this.x, enemy.y - this.y);
-        if (d <= stats.radius) enemy.hp -= dmg;
+        if (d <= stats.radius) {
+          enemy.hp -= dmg;
+          enemy.burn = 1; // burning visual (enemy.js); decays after leaving the aura
+        }
       }
       return;
     }

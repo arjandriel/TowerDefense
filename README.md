@@ -41,7 +41,7 @@ python -m http.server 8765
 | Sniper | 120 | 30 | 0.5/s | ~7 tiles | Long blue streak, precision shots |
 | Splash | 100 | 12 | 1/s | ~3.5 tiles | Purple orb, 50px splash radius on impact |
 | Slow | 80 | — | — | ~2.5 tiles | Slows enemies 50% in an aura (pulsing wave ring) |
-| Pyro | 150 | 12/s burn | — | ~2.2 tiles | Burns **every** enemy in an aura (orange pulse); unlocked with meta-credits |
+| Pyro | 150 | 12/s burn | — | ~2.2 tiles | Burns **every** enemy in an aura (burning enemies glow orange with a flickering flame ring + rising embers); unlocked with meta-credits |
 
 Towers upgrade to level 3: each level adds +25% damage, +20% fire rate and +10% range (splash radius +25%, slow aura strengthens). Bullet size grows with the firing tower's level. Each type has its own silhouette — Gun: square turret, Sniper: diamond, Splash: hexagon, Slow: circular pad, Pyro: triangle — and shooter barrels rotate to track their current target.
 
