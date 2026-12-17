@@ -8,7 +8,9 @@ Enemies spawn on a timer and walk one of 1–3 procedurally generated serpentine
 
 ## Running it
 
-There is nothing to build — serve the folder with any static server and open `index.html`:
+**Play it directly in your browser:** [arjandriel.github.io/TowerDefense](https://arjandriel.github.io/TowerDefense/) — the repo is published via GitHub Pages, no setup needed (issue #15).
+
+Or run it locally — there is nothing to build; serve the folder with any static server and open `index.html`:
 
 ```sh
 npx serve .
@@ -16,7 +18,7 @@ npx serve .
 python -m http.server 8765
 ```
 
-(Opening `index.html` via `file://` won't work — the game uses ES modules, which need to be served over HTTP.)
+(Opening `index.html` via `file://` won't work — the game uses ES modules, which need to be served over HTTP. GitHub Pages provides exactly that, straight from the repo.)
 
 ## Controls
 
