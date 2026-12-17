@@ -168,8 +168,9 @@ export class Enemy {
   }
 
   /** Draw the enemy: per-type body shape + HP bar, pop-in on spawn. Status
-   *  tints (white hit flash, icy slow, warm burn) are clipped to the body
-   *  silhouette; the frost/flame rings stay circular auras around it. */
+   *  tints/rings (white hit flash, icy slow, warm burn, green venom) hug the
+   *  body; status PARTICLES (venom bubbles orbiting all around, dizzy stars,
+   *  burn embers) draw above the HP bar so the bar never hides them. */
   draw(ctx) {
     const { COLORS: C } = CONFIG;
     const color = C.enemy[this.typeName] || '#cccccc';
@@ -229,31 +230,20 @@ export class Enemy {
       ctx.stroke();
     }
 
-    // Venom (Venom tower): green tint strengthening with the stack count,
-    // plus small bubbles rising off the body.
+    // Venom (Venom tower): green tint strengthening with the stack count.
+    // The orbiting bubbles are drawn after the HP bar (below) so they wrap
+    // the whole enemy without being hidden.
     if (this.venomStacks > 0) {
       const strength = Math.min(1, 0.35 + this.venomStacks / CONFIG.VENOM_MAX_STACKS);
       ctx.fillStyle = `rgba(122, 216, 74, ${0.35 * strength})`;
       bodyPath();
       ctx.fill();
-      const vt = performance.now();
-      const bubbles = Math.min(3, this.venomStacks);
-      for (let i = 0; i < bubbles; i++) {
-        const phase = (vt / 1100 + i / 3) % 1;
-        const bx = this.x + Math.sin(vt / 350 + i * 2.1) * 5;
-        const by = this.y - r - 1 - phase * 10;
-        ctx.globalAlpha = 0.85 * (1 - phase);
-        ctx.fillStyle = '#a4e878';
-        ctx.beginPath();
-        ctx.arc(bx, by, 1.6 * (1 - phase) + 0.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1; // don't leak alpha into later draws
     }
 
     // Burn effect (Pyro tower): mirrors the slow tower's icy treatment with
-    // fire — warm tint, flickering flame ring and a few rising embers.
-    // Strength follows this.burn (1 inside the aura, decaying after leaving).
+    // fire — warm tint + flickering flame ring. Strength follows this.burn
+    // (1 inside the aura, decaying after leaving). Embers are drawn after
+    // the HP bar (below) so the bar never hides them.
     if (this.burn > 0) {
       const s = this.burn;
       const t = performance.now();
@@ -267,15 +257,44 @@ export class Enemy {
       ctx.beginPath();
       ctx.arc(this.x, this.y, r + 3 + 2 * flick, 0, Math.PI * 2);
       ctx.stroke();
-      // Embers: rise, wobble sideways, shrink and fade over ~0.9s
-      for (let i = 0; i < 3; i++) {
-        const phase = (t / 900 + i / 3) % 1;
-        const ex = this.x + Math.sin(t / 300 + i * 2.4) * 4;
-        const ey = this.y - r - 2 - phase * 12;
-        ctx.globalAlpha = s * (1 - phase);
-        ctx.fillStyle = `rgba(255, 200, 100, 0.9)`;
+    }
+
+    // Hit flash: brief white overlay clipped to the body shape
+    if (this.flash > 0) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.55 * this.flash})`;
+      bodyPath();
+      ctx.fill();
+    }
+
+    // HP bar above the enemy
+    const barW = 20;
+    const barH = 3;
+    const frac = Math.max(0, this.hp / this.maxHp);
+    ctx.fillStyle = '#0d1420';
+    ctx.fillRect(this.x - barW / 2, this.y - 16, barW, barH);
+    ctx.fillStyle = frac > 0.5 ? '#5fd068' : frac > 0.25 ? '#d8a24a' : '#d84a4a';
+    ctx.fillRect(this.x - barW / 2, this.y - 16, barW * frac, barH);
+
+    // --- Status particles: drawn ABOVE the HP bar so the bar never hides
+    // them (venom bubbles, dizzy stars, burn embers). ---
+
+    // Venom bubbles orbit the body all around — one per stack (up to 5) —
+    // breathing in and out; the slight vertical squash keeps them clear of
+    // the bar even before the draw-order fix.
+    if (this.venomStacks > 0) {
+      const vt = performance.now();
+      const count = Math.min(CONFIG.VENOM_MAX_STACKS, this.venomStacks);
+      const orbit = r + 4;
+      for (let i = 0; i < count; i++) {
+        const a = vt / 700 + (i * Math.PI * 2) / count; // full lap ≈ 4.4s
+        const wob = Math.sin(vt / 260 + i * 1.9) * 1.5; // radial breathing
+        const bx = this.x + Math.cos(a) * (orbit + wob);
+        const by = this.y + Math.sin(a) * (orbit + wob) * 0.85;
+        const br = 1.1 + 0.7 * (0.5 + 0.5 * Math.sin(vt / 200 + i * 2.6));
+        ctx.globalAlpha = 0.55 + 0.3 * Math.sin(vt / 240 + i * 1.3);
+        ctx.fillStyle = '#a4e878';
         ctx.beginPath();
-        ctx.arc(ex, ey, 1.4 * (1 - phase) + 0.4, 0, Math.PI * 2);
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1; // don't leak alpha into later draws
@@ -295,20 +314,20 @@ export class Enemy {
       }
     }
 
-    // Hit flash: brief white overlay clipped to the body shape
-    if (this.flash > 0) {
-      ctx.fillStyle = `rgba(255, 255, 255, ${0.55 * this.flash})`;
-      bodyPath();
-      ctx.fill();
+    // Burn embers: rise, wobble sideways, shrink and fade over ~0.9s
+    if (this.burn > 0) {
+      const t = performance.now();
+      for (let i = 0; i < 3; i++) {
+        const phase = (t / 900 + i / 3) % 1;
+        const ex = this.x + Math.sin(t / 300 + i * 2.4) * 4;
+        const ey = this.y - r - 2 - phase * 12;
+        ctx.globalAlpha = this.burn * (1 - phase);
+        ctx.fillStyle = 'rgba(255, 200, 100, 0.9)';
+        ctx.beginPath();
+        ctx.arc(ex, ey, 1.4 * (1 - phase) + 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     }
-
-    // HP bar above the enemy
-    const barW = 20;
-    const barH = 3;
-    const frac = Math.max(0, this.hp / this.maxHp);
-    ctx.fillStyle = '#0d1420';
-    ctx.fillRect(this.x - barW / 2, this.y - 16, barW, barH);
-    ctx.fillStyle = frac > 0.5 ? '#5fd068' : frac > 0.25 ? '#d8a24a' : '#d84a4a';
-    ctx.fillRect(this.x - barW / 2, this.y - 16, barW * frac, barH);
   }
 }
