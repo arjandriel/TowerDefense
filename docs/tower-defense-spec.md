@@ -19,7 +19,7 @@ An endless tower defense game that runs in the browser using **Vanilla JavaScrip
 | Language | Vanilla JS (ES modules) |
 | Rendering | HTML5 `<canvas>`, fixed 60 fps ticks via `requestAnimationFrame` (accumulator loop, max 5 ticks per frame, accumulated time dropped after a stall) |
 | State | Plain JS objects; save/restore to `localStorage` |
-| Serving | Any static server (e.g. `npx serve` or VS Code Live Server) |
+| Serving | Any static server (e.g. `npx serve` or VS Code Live Server); also published via **GitHub Pages** at `arjandriel.github.io/TowerDefense` (issue #15), served straight from the repo |
 | Assets | Programmatic drawing (shapes/gradients), no external images |
 | Audio | WebAudio-synthesized blips (no files): shoot / hit / kill / leak / place / sell / upgrade / repair / error / meta-buy / game-over. Rapid repeats are throttled per sound; mute toggle (`M`) persisted in `localStorage` |
 | Tooling | `tools/balance-sim.mjs` — headless balance simulation; all game modules are DOM-free and importable in Node |
@@ -88,7 +88,7 @@ The originally proposed `economy.js` was not needed: economy logic lives in
 
 - Base HP: **100** at run start (+25 per meta upgrade level, max 5 levels → 225).
 - HP shown as a bar + number at the bottom-left of the canvas; the bar shifts green → amber → red as HP drops.
-- HP 0 → run over: game-over screen shows time survived / enemies killed / enemies leaked; award meta-credits = `floor(enemiesKilled / 10 + difficultyMinutes × 3)`, where `difficultyMinutes = M + 0.2·M²` is the time-integral of difficulty (`M` = minutes alive) — time is weighted by difficulty, so surviving hard minutes pays more than easy ones (issue #3). The award is banked to the save immediately (the dead run is dropped), then the meta shop and "New run" button are shown.
+- HP 0 → run over: game-over screen shows time survived / enemies killed / enemies leaked; award meta-credits = `floor(enemiesKilled / 10 + difficultyMinutes × 3)`, where `difficultyMinutes = M + 0.2·M²` is the time-integral of difficulty (`M` = minutes alive) — time is weighted by difficulty, so surviving hard minutes pays more than easy ones (issue #3). Personal bests (longest run, most kills) are updated at game over and the screen shows **NEW RECORD** (green) or the current best run (issue #13). The award is banked to the save immediately (the dead run is dropped), then the meta shop and "New run" button are shown.
 
 ## 6. Towers
 
@@ -153,7 +153,7 @@ Two currencies:
 ## 9. Save / Load
 
 - One versioned JSON blob under the `tower-defense-save` key (`saveVersion: 1`, plus a `savedAt` timestamp):
-  - **Meta state:** meta-credits + purchased upgrade levels.
+  - **Meta state:** meta-credits + purchased upgrade levels + personal bests (`records.bestTime`/`bestKills`; absent in old saves → treated as 0).
   - **Run state** (`null` when the run is over): map (spawns/base/paths), towers (type/tile/level), enemies in flight (type/route/position/HP), credits, income level, base HP + max, spawn/kill counters, spawn timer, time alive. Projectiles are **not** saved (transient — towers simply re-fire after a load).
 - Auto-save every 5 seconds while a run is active, and on `beforeunload` (both skipped while the game is over or the resume overlay is pending). Meta state is banked immediately at game over and after every meta purchase.
 - On page load: meta is restored first; if a run exists, a "Save found" overlay offers **Continue run** or **Start new run**. While the overlay is up the game is fully paused (no updates, no autosave).
@@ -161,12 +161,12 @@ Two currencies:
 
 ## 10. UI
 
-- **HUD strip (DOM, directly above the canvas — issue #10):** `mm:ss · diff ×N.NN · kills · leaks · alive · income +N/s`. It used to be painted onto the top 24 px of the canvas, which covered the top grid row; it now lives in its own styled strip so the full grid is always visible.
+- **HUD strip (DOM, directly above the canvas — issue #10):** `mm:ss · diff ×N.NN · kills · leaks · alive · income +N/s`. It used to be painted onto the top 24 px of the canvas, which covered the top grid row; it now lives in its own styled strip so the full grid is always visible. While the live run beats the previous best time, the clock turns green and a `★ record` marker appears (issue #13).
 - **Base HP bar** bottom-left of the canvas with a numeric readout; a placement hint line sits just above it.
-- **Shop sidebar (right):** credits, meta-credits balance, and a live "This run: +N meta-credits earned" projection of the game-over award; tower buttons with costs (keys 1–4, plus Pyro on key 5 once unlocked — its button stays hidden until then, issue #14); selected-tower panel (live stats, Upgrade/Sell with costs); global upgrades (Income, Repair); New map (`R`) and Sound (`M`) buttons; controls hint.
+- **Shop sidebar (right):** credits, meta-credits balance, a live "This run: +N meta-credits earned" projection of the game-over award, and the personal best run line (time · kills, issue #13); tower buttons with costs (keys 1–4, plus Pyro on key 5 once unlocked — its button stays hidden until then, issue #14); selected-tower panel (live stats, Upgrade/Sell with costs); global upgrades (Income, Repair); New map (`R`) and Sound (`M`) buttons; controls hint.
 - **Kill floaters:** "+N cr" text drifts up and fades out (~0.9 s) on every kill.
 - **Placement preview:** while a tower type is selected, the hovered tile shows a semi-transparent ghost of the tower with its range ring (red when the tile isn't buildable/affordable).
-- **Game over screen:** stats + meta-credit award + meta shop + "New run" button.
+- **Game over screen:** stats + personal-best line (green **NEW RECORD** with the previous best, or the current best run) + meta-credit award + meta shop + "New run" button.
 - **Resume screen:** saved-run summary (time/kills/credits/routes) + "Continue run" / "Start new run".
 - **Controls:** `1–4` select/toggle tower type (`5` once Pyro is unlocked), click a free tile to place, click a tower to select it (range ring + shop panel; toggles off on second click), right-click a tower to sell, `Esc` cancels placement and selection, `M` toggles sound (persisted across sessions), `R` restarts (asks for confirmation if a run is active and older than 1 s).
 

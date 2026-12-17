@@ -18,6 +18,12 @@ export const meta = {
     frostFocus: 0,
     pyroUnlock: 0,
   },
+  // Personal-best tracking (issue #13): updated at game over, persisted with
+  // the rest of the meta state. Old saves without `records` default to 0.
+  records: {
+    bestTime: 0,  // seconds survived
+    bestKills: 0, // enemies killed in a single run
+  },
 };
 
 /** Meta upgrade definition lookup. */

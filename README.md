@@ -8,7 +8,9 @@ Enemies spawn on a timer and walk one of 1–3 procedurally generated serpentine
 
 ## Running it
 
-There is nothing to build — serve the folder with any static server and open `index.html`:
+**Play it directly in your browser:** [arjandriel.github.io/TowerDefense](https://arjandriel.github.io/TowerDefense/) — the repo is published via GitHub Pages, no setup needed (issue #15).
+
+Or run it locally — there is nothing to build; serve the folder with any static server and open `index.html`:
 
 ```sh
 npx serve .
@@ -16,7 +18,7 @@ npx serve .
 python -m http.server 8765
 ```
 
-(Opening `index.html` via `file://` won't work — the game uses ES modules, which need to be served over HTTP.)
+(Opening `index.html` via `file://` won't work — the game uses ES modules, which need to be served over HTTP. GitHub Pages provides exactly that, straight from the repo.)
 
 ## Controls
 
@@ -59,6 +61,7 @@ Difficulty = `1 + minutesAlive × 0.4`, and it scales enemy HP (`(1 + 0.25·min)
 - **Kills** earn credits (shown as floating "+N cr" texts). Rewards grow *sub-linearly* with time-scaled enemy HP (`ceil(baseHp / 10 × (maxHp/baseHp)^0.5)`), so late-run income falls behind difficulty instead of snowballing it.
 - **Global upgrades** (per run): Income (+0.5 cr/s per level, max 5, level N costs 50×N) and Base repair (+25 HP for 30 credits).
 - **Meta-credits** are awarded at game over: `floor(kills / 10 + (M + 0.2·M²) × 3)` with `M` = minutes alive. The time part is **difficulty-weighted** (difficulty = 1 + 0.4·M), so minutes survived at high difficulty pay more — long, hard runs are rewarded disproportionately. The shop sidebar shows a live projection of what the current run is worth so far.
+- **Personal bests** (longest run, most kills) are recorded at game over and persisted: the sidebar shows your best run, and while a live run beats the previous best time, the HUD clock turns **green with a ★ record marker**.
 - **Meta upgrades** (permanent, cost 50×N meta-credits per level; the Pyro unlock is a one-time 250):
 
 | Upgrade | Effect per level | Max |
@@ -77,7 +80,7 @@ Per-tower mastery upgrades multiply on top of the tower's own upgrade levels.
 
 ## Saving
 
-The whole game persists to `localStorage` under `tower-defense-save` as a versioned JSON blob (meta state + the active run: map, towers, enemies in flight, economy numbers). Auto-saves every 5 seconds and on page unload. On reload you get a "Save found" overlay offering **Continue run** or **Start new run**. Corrupt or invalid saves are cleared automatically.
+The whole game persists to `localStorage` under `tower-defense-save` as a versioned JSON blob (meta state incl. personal bests + the active run: map, towers, enemies in flight, economy numbers). Auto-saves every 5 seconds and on page unload. On reload you get a "Save found" overlay offering **Continue run** or **Start new run**. Corrupt or invalid saves are cleared automatically.
 
 ## Project layout
 

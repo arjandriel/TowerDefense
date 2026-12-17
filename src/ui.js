@@ -32,6 +32,9 @@ export function initShop(root, state, actions) {
   root.appendChild(metaLabel);
   const earnedLabel = el('div', 'hint');
   root.appendChild(earnedLabel);
+  // Personal best (issue #13): so improving runs are visible at a glance
+  const bestLabel = el('div', 'hint');
+  root.appendChild(bestLabel);
 
   // --- Tower buttons --------------------------------------------------------
   const towerSection = el('div', 'section');
@@ -97,6 +100,10 @@ export function initShop(root, state, actions) {
     metaLabel.textContent = `Meta-credits: ${meta.credits}`;
     // Live projection of the game-over award: what this run is worth so far
     earnedLabel.textContent = `This run: +${metaAward(state.enemiesKilled, state.time)} meta-credits earned`;
+    // Personal best (issue #13)
+    bestLabel.textContent = meta.records.bestTime > 0
+      ? `Best run: ${fmtClock(meta.records.bestTime)} · ${meta.records.bestKills} kills`
+      : '';
 
     // Tower buttons: highlight selected, dim unaffordable. Pyro only shows
     // once its meta unlock has been purchased (issue #14).
@@ -148,6 +155,13 @@ export function initShop(root, state, actions) {
   }
 
   return { refresh };
+}
+
+/** mm:ss clock format for the best-run label (issue #13). */
+function fmtClock(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
 /** One-line stat summary for a tower at its current level. */
