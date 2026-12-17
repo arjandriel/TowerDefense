@@ -167,7 +167,7 @@ Two currencies:
 - **Shop sidebar (right):** credits, gem balance, a live "This run: +N gems earned" projection of the game-over award, and the personal best run line (time · kills, issue #13); tower buttons with costs (keys 1–4, plus Pyro on key 5 once unlocked — its button stays hidden until then, issue #14); selected-tower panel (live stats, Upgrade/Sell with costs); global upgrades (Income, Repair); New map (`R`), Sound (`M`) and **Clear save data** (confirm + full factory reset, issue #23) buttons; controls hint.
 - **Kill floaters:** "+N cr" text drifts up and fades out (~0.9 s) on every kill.
 - **Placement preview:** while a tower type is selected, the hovered tile shows a semi-transparent ghost of the tower with its range ring (red when the tile isn't buildable/affordable).
-- **Game over screen:** stats + personal-best line (green **NEW RECORD** with the previous best, or the current best run) + gem award + gem shop + "New run" button.
+- **Game over screen:** stats + personal-best line (green **NEW RECORD** with the previous best, or the current best run) + gem award + gem shop (every upgrade button and the balance label carries a tiny inline SVG icon — gem, shield, arrow, hourglass, bullet, crosshair, burst, snowflake, flame — issue #29) + "New run" button.
 - **Resume screen:** saved-run summary (time/kills/credits/routes) + "Continue run" / "Start new run".
 - **Controls:** `1–4` select/toggle tower type (`5` once Pyro is unlocked), click a free tile to place, click a tower to select it (range ring + shop panel; toggles off on second click), right-click a tower to sell, `Esc` cancels placement and selection, `M` toggles sound (persisted across sessions), `R` restarts (asks for confirmation if a run is active and older than 1 s).
 
