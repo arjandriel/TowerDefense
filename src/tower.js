@@ -180,13 +180,9 @@ export class Tower {
           const d = Math.hypot(enemy.x - this.x, enemy.y - this.y);
           if (d > stats.radius) continue;
           enemy.stun = Math.max(enemy.stun, stats.stunMs);
-          // Knock back along the enemy's current heading (enemy.js tracks it)
-          const len = Math.hypot(enemy.dirX, enemy.dirY);
-          if (len > 0) {
-            enemy.knockVx = -enemy.dirX / len;
-            enemy.knockVy = -enemy.dirY / len;
-            enemy.knockPx = Math.max(enemy.knockPx, this.type.knockPx);
-          }
+          // Knock back ALONG THE PATH — enemy.js slides the enemy backwards
+          // waypoint by waypoint, so it never leaves the route near corners.
+          enemy.knockPx = Math.max(enemy.knockPx, this.type.knockPx);
           hitAny = true;
         }
         if (hitAny) {

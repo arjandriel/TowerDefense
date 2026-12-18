@@ -61,15 +61,12 @@ export class Enemy {
     this.slowMul = 1; // reset to 1 each tick; slow towers lower it
     this.flash = 0;   // 1 right after taking damage, decays to 0 (hit flash)
     this.burn = 0;    // 0..1 — set by Pyro towers while burning; lingers/decays after (issue: burn effect)
-    // Concussion status: stun timer (ms) + knockback slide (px along the
-    // reverse heading). dirX/dirY track the walking heading so a shockwave
-    // knows which way to push.
+    // Concussion status: stun timer (ms) + remaining backward slide in px.
+    // The slide walks backwards ALONG THE PATH (waypoint by waypoint) — a
+    // straight-line push against the heading would shove enemies off the
+    // route just around corners.
     this.stun = 0;
     this.knockPx = 0;
-    this.knockVx = 0;
-    this.knockVy = 0;
-    this.dirX = 1;
-    this.dirY = 0;
     // Venom status (Venom tower): stacks + remaining timer; each stack ticks
     // VENOM_DPS while the timer runs.
     this.venomStacks = 0;
@@ -115,13 +112,34 @@ export class Enemy {
       return true;
     }
 
-    // Concussion knockback: slide backwards along the walked heading,
-    // interrupting normal movement (the slide outruns the stun timer).
+    // Concussion knockback: slide BACKWARDS ALONG THE PATH toward the
+    // previous waypoint, stepping back onto waypoints as they're reached.
+    // (A straight line against the heading would push enemies off the route
+    // when they're just around a corner.) The spawn tile is the limit; the
+    // stun timer pauses afterwards.
     if (this.knockPx > 0) {
-      const kstep = Math.min(this.knockPx, CONFIG.KNOCK_SPEED * (dtMs / 1000));
-      this.x += this.knockVx * kstep;
-      this.y += this.knockVy * kstep;
-      this.knockPx -= kstep;
+      const T = CONFIG.TILE_SIZE;
+      let step = Math.min(this.knockPx, CONFIG.KNOCK_SPEED * (dtMs / 1000));
+      this.knockPx -= step; // spent gradually across ticks
+      while (step > 0) {
+        const prev = this.path[Math.max(0, this.pathIndex - 1)];
+        const px = prev.x * T + T / 2;
+        const py = prev.y * T + T / 2;
+        const d = Math.hypot(px - this.x, py - this.y);
+        if (d > step) {
+          // Slide partway toward the waypoint behind us
+          this.x += ((px - this.x) / d) * step;
+          this.y += ((py - this.y) / d) * step;
+          step = 0;
+        } else {
+          // Reached that waypoint: stand on it and continue further back
+          this.x = px;
+          this.y = py;
+          step -= d;
+          if (this.pathIndex > 1) this.pathIndex--;
+          else step = 0; // at the spawn tile — as far back as it goes
+        }
+      }
       return false;
     }
     // Stunned: hold position — no forward movement while the timer runs
@@ -137,12 +155,6 @@ export class Enemy {
 
     const dist = Math.hypot(tx - this.x, ty - this.y);
     const step = CONFIG.ENEMY_SPEED * this.type.speedMul * difficulty * this.slowMul * (dtMs / 1000);
-
-    // Track the walking heading so a concussion shockwave knows which way to push
-    if (dist > 0) {
-      this.dirX = (tx - this.x) / dist;
-      this.dirY = (ty - this.y) / dist;
-    }
 
     if (step >= dist) {
       // Snap to target and advance
